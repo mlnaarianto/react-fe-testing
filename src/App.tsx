@@ -50,7 +50,6 @@ function App() {
     if (!user) return;
 
     const unsubscribe = listenToMessages((payload) => {
-      console.log("Notifikasi FCM diterima di Foreground web:", payload);
 
       const title = payload.data?.title ?? payload.notification?.title ?? "Informasi Rental";
       const body = payload.data?.message ?? payload.notification?.body ?? "Anda memiliki aktivitas baru.";
