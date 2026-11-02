@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import api, { API_URL } from "../lib/axios";
+import api, { API_URL, setSessionExpiredHandler } from "../lib/axios";
 import { tokenStorage } from "../lib/tokenStorage";
 import { requestForToken, removeFcmToken } from "../lib/firebase";
 
@@ -109,6 +109,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.location.href = "/login";
     }
   };
+
+  // Pasang handler sesi berakhir (dipicu axios saat refresh membalas 401).
+  // Harus di atas initAuth supaya sudah terpasang sebelum fetchUser jalan.
+  // removeFcmToken sengaja tidak dipanggil: butuh Authorization valid,
+  // sedangkan sesinya sudah mati. Echo disconnect ditambah di Commit 10.
+  useEffect(() => {
+    setSessionExpiredHandler(() => {
+      tokenStorage.clear();
+      sessionStorage.removeItem("welcomed_this_session");
+      setUser(null);
+      setLoading(false);
+      if (!window.location.pathname.includes("/login")) {
+        window.location.href = "/login";
+      }
+    });
+    return () => setSessionExpiredHandler(null);
+  }, []);
 
   // Cek autentikasi sekali saja untuk seluruh aplikasi.
   // Token dari redirect Google sudah ditangkap di main.tsx.
