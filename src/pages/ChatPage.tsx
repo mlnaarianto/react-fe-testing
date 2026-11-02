@@ -90,9 +90,11 @@ export const ChatPage: React.FC = () => {
     }
   }, [authLoading, user, chatId, receiverIdParam]);
 
-  // 1. Fetch Pesan Awal & Resolve ID numeric asli
+  // 1. Fetch Pesan Awal & Resolve ID numeric asli.
+  // Menunggu user siap supaya normalizeMessage memakai currentUserId yang
+  // sudah terisi (bukan string kosong dari render pertama).
   useEffect(() => {
-    if (!chatId) return;
+    if (!chatId || authLoading || !user) return;
 
     const initChat = async () => {
       try {
@@ -117,15 +119,13 @@ export const ChatPage: React.FC = () => {
 
     initChat();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chatId]);
+  }, [chatId, authLoading, user?.id]);
 
   // 2. Real-time Listener menggunakan Laravel Echo & Reverb
   useEffect(() => {
     if (!realChatId) return;
 
     const channelName = `chat.${realChatId}`;
-    
-
     const channel = echo.private(channelName);
 
     channel.listen(".message.sent", (e: any) => {
@@ -209,17 +209,23 @@ export const ChatPage: React.FC = () => {
     setSelectedMessageToDelete(null);
 
     try {
-      const response = await api.delete(`/api/messages/${messageId}`);
-      if (response.status !== 200) {
-        throw new Error("Gagal menghapus pesan di server");
-      }
+      // Axios sudah melempar error untuk status non-2xx, jadi tidak perlu
+      // cek status manual (204 juga dianggap sukses).
+      await api.delete(`/api/messages/${messageId}`);
     } catch (err: any) {
       console.error("Gagal menghapus pesan:", err.response?.data || err.message);
       alert("Gagal menghapus pesan. Silakan coba lagi.");
-      // Rollback jika gagal: fetch ulang dan normalisasi ulang datanya
-      const resMessages = await api.get(`/api/chats/${chatId}/messages`);
-      if (resMessages.data && resMessages.data.data) {
-        setMessages(resMessages.data.data.map((msg: any) => normalizeMessage(msg)));
+
+      // Rollback jika gagal: fetch ulang dan normalisasi ulang datanya.
+      // Dibungkus sendiri supaya kegagalan rollback (mis. jaringan putus)
+      // tidak menjadi unhandled rejection.
+      try {
+        const resMessages = await api.get(`/api/chats/${chatId}/messages`);
+        if (resMessages.data?.data) {
+          setMessages(resMessages.data.data.map((msg: any) => normalizeMessage(msg)));
+        }
+      } catch (rollbackErr) {
+        console.error("Gagal memuat ulang pesan:", rollbackErr);
       }
     }
   };
