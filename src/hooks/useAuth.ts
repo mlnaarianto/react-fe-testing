@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
-import api, { getCsrfCookie, API_URL } from "../lib/axios";
-import { requestForToken, removeFcmToken } from "../lib/firebase"; // 👈 removeFcmToken dikembalikan ke import
+import api, { API_URL } from "../lib/axios";
+import { tokenStorage } from "../lib/tokenStorage";
+import { requestForToken, removeFcmToken } from "../lib/firebase";
 
 interface User {
   id: number;
@@ -27,16 +28,12 @@ export const useAuth = () => {
   const fetchUser = async () => {
     try {
       setError(null);
-      await getCsrfCookie();
       const response = await api.get<AuthResponse>("/api/user");
 
       if (response.data.status === "success" && response.data.data) {
         setUser(response.data.data);
 
-        // 🟢 Setelah user terkonfirmasi login, daftarkan FCM web.
-        // Sengaja tidak di-await (fire and forget) supaya tidak
-        // memperlambat proses fetchUser -- kalau gagal, tinggal
-        // di-log, tidak perlu mem-block UI login.
+        // Fire and forget supaya tidak memperlambat fetchUser.
         requestForToken().catch((err) =>
           console.error("requestForToken gagal:", err)
         );
@@ -59,8 +56,7 @@ export const useAuth = () => {
   };
 
   const loginWithGoogle = () => {
-    // Route redirect Google OAuth sekarang didaftarkan di routes/web.php
-    // (bukan lagi routes/api.php), jadi TIDAK ada prefix "/api" di depannya.
+    // Route OAuth ada di routes/web.php, jadi tanpa prefix "/api".
     window.location.href = `${API_URL}/auth/google`;
   };
 
@@ -68,21 +64,11 @@ export const useAuth = () => {
     try {
       setLoading(true);
 
-      // 🔴 DIPERBAIKI: skema fcm_token sekarang PER-DEVICE (tabel
-      // user_fcm_tokens, unique per token), bukan lagi 1 kolom tunggal
-      // di users yang otomatis ke-overwrite tiap login. Kalau token
-      // browser ini tidak dihapus di sini, baris token-nya akan
-      // nyangkut selamanya di database dan browser ini TETAP menerima
-      // push notification walau user sudah logout -- baru berhenti
-      // kalau suatu saat login lagi dari browser yang sama (dan itu
-      // pun tidak dijamin terjadi).
-      //
-      // Wajib dipanggil SEBELUM /api/logout, karena endpoint hapus
-      // token butuh header Authorization (Sanctum) yang masih valid.
+      // Wajib sebelum /api/logout, karena butuh Authorization yang masih valid.
       await removeFcmToken();
 
-      await getCsrfCookie();
       await api.post("/api/logout");
+      tokenStorage.clear(); // hapus token lokal setelah logout berhasil
       sessionStorage.removeItem("welcomed_this_session");
       setUser(null);
       window.location.href = "/login";
@@ -94,13 +80,14 @@ export const useAuth = () => {
     }
   };
 
-  // Cek autentikasi & tangkap token Google OAuth sekali saja saat mount
+  // Cek autentikasi sekali saat mount.
+  // Token dari redirect Google sudah ditangkap di main.tsx
+  // (captureTokensFromHash) sebelum render.
   useEffect(() => {
     const initAuth = async () => {
       const hash = window.location.hash;
       const params = new URLSearchParams(window.location.search);
-      const loginSuccess = hash === '#success' || params.get('login') === 'success';
-      const token = params.get('token');
+      const loginSuccess = hash === "#success" || params.get("login") === "success";
       const loginError = params.get("error");
 
       if (loginError) {
@@ -110,14 +97,12 @@ export const useAuth = () => {
         return;
       }
 
-      if (loginSuccess || token) {
-        if (token) localStorage.setItem('auth_token', token);
-        window.history.replaceState({}, '', '/dashboard');
-        await getCsrfCookie();
-        await fetchUser();
-      } else {
-        await fetchUser();
+      // Blok #success dihapus di Commit 9.
+      if (loginSuccess) {
+        window.history.replaceState({}, "", "/dashboard");
       }
+
+      await fetchUser();
     };
 
     initAuth();
