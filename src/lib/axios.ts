@@ -3,6 +3,8 @@ import { tokenStorage } from './tokenStorage';
 
 export const API_URL: string = import.meta.env.VITE_API_URL;
 
+const REFRESH_MARGIN_MS = 30_000; // refresh kalau sisa umur < 30 detik
+
 const defaultHeaders = {
   'Accept': 'application/json',
   'Content-Type': 'application/json',
@@ -60,9 +62,17 @@ function refreshOnce(): Promise<RefreshResult> {
   return refreshing;
 }
 
-// Request interceptor: pasang Bearer dari tokenStorage
+// Request interceptor: refresh proaktif + pasang Bearer
 api.interceptors.request.use(
-  (config) => {
+  async (config) => {
+    const expiresAt = tokenStorage.readExpiresAt();
+
+    if (expiresAt !== null && Date.now() > expiresAt - REFRESH_MARGIN_MS) {
+      // Kalau gagal sementara, tetap kirim dengan token lama.
+      // Kalau sesi mati, biarkan 401 ditangani response interceptor.
+      await refreshOnce();
+    }
+
     const token = tokenStorage.readAccess();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
