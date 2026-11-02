@@ -16,6 +16,7 @@ import {
 import { useAuth } from "../hooks/useAuth";
 import { AppLayout } from "../layouts/AppLayout";
 import api from "../lib/axios";
+import { getStorageUrl } from "../lib/url";
 
 export const CarPage: React.FC = () => {
   const { user, loading: authLoading, logout } = useAuth();
@@ -129,14 +130,6 @@ export const CarPage: React.FC = () => {
     }
   };
 
-  const getImageUrl = (imagePath: string | null) => {
-    if (!imagePath) return '';
-    if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
-      return imagePath;
-    }
-    const cleanPath = imagePath.startsWith('/') ? imagePath : `/${imagePath}`;
-    return `http://localhost:8000${cleanPath}`;
-  };
 
   const formatPrice = (raw: any) => {
     if (raw == null) return 'Rp 0';
@@ -259,7 +252,7 @@ export const CarPage: React.FC = () => {
                     <div className="h-48 bg-gray-100 relative overflow-hidden">
                       {hasImage ? (
                         <img
-                          src={getImageUrl(car.image)}
+                          src={getStorageUrl(car.image)}
                           alt={car.name}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />

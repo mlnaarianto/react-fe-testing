@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { AppLayout } from "../layouts/AppLayout";
 import api from "../lib/axios";
+import { getStorageUrl } from "../lib/url";
 import { FiTruck, FiSearch } from "react-icons/fi";
 
 interface Car {
@@ -87,15 +88,6 @@ const Dashboard: React.FC = () => {
     return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(price);
   };
 
-  const getCarImageUrl = (imagePath?: string) => {
-    if (!imagePath) return '';
-    if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
-      return imagePath;
-    }
-    const cleanPath = imagePath.startsWith('/') ? imagePath : `/${imagePath}`;
-    return `http://localhost:8000${cleanPath}`;
-  };
-
   return (
     <AppLayout user={user} logout={logout} onSearchChange={handleSearchFilter}>
       {/* Welcome Banner */}
@@ -163,7 +155,7 @@ const Dashboard: React.FC = () => {
                   <div className="h-44 bg-gray-100 relative overflow-hidden">
                     {car.image ? (
                       <img 
-                        src={getCarImageUrl(car.image)} 
+                        src={getStorageUrl(car.image)}
                         alt={car.name} 
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />

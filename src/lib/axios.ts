@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 // Gunakan URL yang sama untuk konsistensi
-const API_URL = 'http://localhost:8000';
+export const API_URL: string = import.meta.env.VITE_API_URL;
 
 const api = axios.create({
   baseURL: API_URL,

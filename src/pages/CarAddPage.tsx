@@ -23,6 +23,7 @@ import {
 import { useAuth } from "../hooks/useAuth";
 import { AppLayout } from "../layouts/AppLayout";
 import api from "../lib/axios";
+import { getStorageUrl } from "../lib/url";
 
 export const CarAddPage: React.FC = () => {
   const { user, loading: authLoading, logout } = useAuth();
@@ -113,13 +114,6 @@ export const CarAddPage: React.FC = () => {
       setImageFile(file);
       setImagePreview(URL.createObjectURL(file));
     }
-  };
-
-  const getImageUrl = (path: string | null) => {
-    if (!path) return "";
-    if (path.startsWith("http://") || path.startsWith("https://")) return path;
-    const cleanPath = path.startsWith("/") ? path : `/${path}`;
-    return `http://localhost:8000${cleanPath}`;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -235,7 +229,7 @@ export const CarAddPage: React.FC = () => {
                 {imagePreview ? (
                   <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
                 ) : existingImageUrl ? (
-                  <img src={getImageUrl(existingImageUrl)} alt="Existing" className="w-full h-full object-cover" />
+                  <img src={getStorageUrl(existingImageUrl)} alt="Existing" className="w-full h-full object-cover" />
                 ) : (
                   <div className="flex flex-col items-center text-gray-400">
                     <FiCamera size={32} className="mb-1 text-blue-500" />

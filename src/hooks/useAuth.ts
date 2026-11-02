@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import api, { getCsrfCookie } from "../lib/axios";
+import api, { getCsrfCookie, API_URL } from "../lib/axios";
 import { requestForToken, removeFcmToken } from "../lib/firebase"; // 👈 removeFcmToken dikembalikan ke import
 
 interface User {
@@ -61,7 +61,7 @@ export const useAuth = () => {
   const loginWithGoogle = () => {
     // Route redirect Google OAuth sekarang didaftarkan di routes/web.php
     // (bukan lagi routes/api.php), jadi TIDAK ada prefix "/api" di depannya.
-    window.location.href = "http://localhost:8000/auth/google";
+    window.location.href = `${API_URL}/auth/google`;
   };
 
   const logout = async () => {

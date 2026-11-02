@@ -4,6 +4,7 @@ import YouTube from "react-youtube";
 import { AppLayout } from "../layouts/AppLayout";
 import { useAuth } from "../hooks/useAuth";
 import api from "../lib/axios";
+import { getStorageUrl } from "../lib/url";
 import {
   FiArrowLeft, FiTruck, FiUser, FiSettings,
   FiFileText, FiCheckCircle, FiXCircle, FiPlayCircle,
@@ -140,19 +141,6 @@ const CarDetail: React.FC = () => {
     return null;
   }
 
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(price);
-  };
-
-  const getCarImageUrl = (imagePath?: string) => {
-    if (!imagePath) return '';
-    if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
-      return imagePath;
-    }
-    const cleanPath = imagePath.startsWith('/') ? imagePath : `/${imagePath}`;
-    return `http://localhost:8000${cleanPath}`;
-  };
-
   const extractYoutubeId = (url: string) => {
     const patterns = [
       /youtu\.be\/([a-zA-Z0-9_-]{11})/,
@@ -285,10 +273,10 @@ const CarDetail: React.FC = () => {
             {car.image ? (
               <div
                 className="w-full h-full cursor-zoom-in relative"
-                onClick={() => setZoomImage({ url: getCarImageUrl(car.image), title: car.name })}
+                onClick={() => setZoomImage({ url: getStorageUrl(car.image), title: car.name })}
               >
                 <img
-                  src={getCarImageUrl(car.image)}
+                  src={getStorageUrl(car.image)}
                   alt={car.name}
                   className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                 />
