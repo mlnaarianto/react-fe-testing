@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   FiClock,
   FiCheckCircle,
@@ -9,7 +10,8 @@ import {
   FiSend,
   FiMessageSquare,
   FiCompass,
-  FiCrosshair
+  FiCrosshair,
+  FiArrowLeft
 } from "react-icons/fi";
 import { MapContainer, TileLayer, Marker, useMapEvents } from "react-leaflet";
 import L from "leaflet";
@@ -61,6 +63,7 @@ const LocationMarker: React.FC<LocationPickerProps> = ({ position, onPositionCha
 
 export const RentalApplicationPage: React.FC = () => {
   const { user, loading: authLoading, logout } = useAuth();
+  const navigate = useNavigate(); // 🟢 Tambahan untuk tombol kembali
 
   const [businessName, setBusinessName] = useState("");
   const [businessAddress, setBusinessAddress] = useState("");
@@ -79,8 +82,7 @@ export const RentalApplicationPage: React.FC = () => {
   const [isLocating, setIsLocating] = useState<boolean>(false);
   const [locationError, setLocationError] = useState<string | null>(null);
 
-  // Ref ke instance peta Leaflet, dipakai untuk flyTo() saat "Lokasi Saya" dipakai
-  // (setara dengan MapController di Flutter)
+  // Ref ke instance peta Leaflet
   const mapRef = useRef<L.Map | null>(null);
 
   const fetchApplicationStatus = async () => {
@@ -115,7 +117,6 @@ export const RentalApplicationPage: React.FC = () => {
     }
   }, [authLoading, user]);
 
-  // Fungsi untuk memanggil reverse geocode Laravel saat peta diklik/digeser/lokasi GPS didapat
   const handleMapLocationChange = async (lat: number, lng: number) => {
     setLatitude(lat);
     setLongitude(lng);
@@ -130,7 +131,7 @@ export const RentalApplicationPage: React.FC = () => {
       const data = response.data.data;
       if (data && data.formatted_address) {
         setFormattedAddress(data.formatted_address);
-        setBusinessAddress(data.formatted_address); // Otomatis mengisi textarea alamat usaha
+        setBusinessAddress(data.formatted_address);
       }
     } catch (err: any) {
       console.error("Gagal melakukan reverse geocode:", err.response || err);
@@ -139,8 +140,6 @@ export const RentalApplicationPage: React.FC = () => {
     }
   };
 
-  // Ambil lokasi GPS/perangkat saat ini menggunakan Geolocation API bawaan browser
-  // (padanan dari Geolocator.getCurrentPosition() di Flutter)
   const handleGetCurrentLocation = () => {
     setLocationError(null);
 
@@ -154,10 +153,7 @@ export const RentalApplicationPage: React.FC = () => {
     navigator.geolocation.getCurrentPosition(
       (position) => {
         const { latitude: lat, longitude: lng } = position.coords;
-
-        // Geser peta ke posisi user, sama seperti _mapController.move() di Flutter
         mapRef.current?.flyTo([lat, lng], 16);
-
         setIsLocating(false);
         handleMapLocationChange(lat, lng);
       },
@@ -177,11 +173,7 @@ export const RentalApplicationPage: React.FC = () => {
             setLocationError("Gagal mendapatkan lokasi GPS.");
         }
       },
-      {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 0,
-      }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
   };
 
@@ -231,33 +223,30 @@ export const RentalApplicationPage: React.FC = () => {
   const getStatusColor = () => {
     switch (status) {
       case "approved":
-        return "text-green-600 bg-green-50 border-green-200";
+        return "text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800/50";
       case "rejected":
-        return "text-red-600 bg-red-50 border-red-200";
+        return "text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800/50";
       default:
-        return "text-orange-600 bg-orange-50 border-orange-200";
+        return "text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800/50";
     }
   };
 
   const getStatusIcon = () => {
     switch (status) {
       case "approved":
-        return <FiCheckCircle className="w-6 h-6 text-green-600" />;
+        return <FiCheckCircle className="w-6 h-6 text-green-600 dark:text-green-400" />;
       case "rejected":
-        return <FiXCircle className="w-6 h-6 text-red-600" />;
+        return <FiXCircle className="w-6 h-6 text-red-600 dark:text-red-400" />;
       default:
-        return <FiClock className="w-6 h-6 text-orange-600" />;
+        return <FiClock className="w-6 h-6 text-orange-600 dark:text-orange-400" />;
     }
   };
 
   const getStatusLabel = () => {
     switch (status) {
-      case "approved":
-        return "Disetujui";
-      case "rejected":
-        return "Ditolak";
-      default:
-        return "Menunggu Peninjauan";
+      case "approved": return "Disetujui";
+      case "rejected": return "Ditolak";
+      default: return "Menunggu Peninjauan";
     }
   };
 
@@ -273,7 +262,7 @@ export const RentalApplicationPage: React.FC = () => {
   };
 
   if (authLoading) {
-    return <div className="min-h-screen bg-white" />;
+    return <div className="min-h-screen bg-slate-50 dark:bg-slate-950" />;
   }
 
   if (!user) {
@@ -281,70 +270,102 @@ export const RentalApplicationPage: React.FC = () => {
     return null;
   }
 
+  // Helper classes
+  const inputClass = "w-full pl-11 pr-4 py-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-4 focus:ring-[#2563EB]/10 dark:focus:ring-blue-500/20 focus:border-[#2563EB] dark:focus:border-blue-500 text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 transition-all font-medium";
+  const labelClass = "block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5";
+
   return (
     <AppLayout user={user} logout={logout}>
       <div className="max-w-3xl mx-auto space-y-6 pb-12">
+        
+        {/* ==================== HEADER ==================== */}
+        <div className="flex flex-col gap-6 mb-8">
+          {/* Tombol Kembali */}
+          <button
+            onClick={() => navigate(-1)}
+            className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-[#2563EB] dark:hover:text-blue-400 transition-colors group self-start"
+          >
+            <div className="p-2 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm group-hover:bg-blue-50 dark:group-hover:bg-blue-900/30 transition-all">
+              <FiArrowLeft size={16} />
+            </div>
+            Kembali
+          </button>
 
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-          <h1 className="text-2xl font-bold text-gray-800">Pengajuan Perental</h1>
-          <p className="text-sm text-gray-500 mt-1">Daftarkan diri Anda sebagai pemilik rental resmi untuk mulai menyewakan kendaraan.</p>
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
+              Pengajuan Perental
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              Daftarkan diri Anda sebagai pemilik rental resmi untuk mulai menyewakan kendaraan.
+            </p>
+          </div>
         </div>
 
         {isLoading ? (
-          <div className="flex justify-center items-center py-24 bg-white rounded-2xl border border-gray-100 shadow-sm">
-            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"></div>
+          <div className="flex flex-col items-center justify-center py-24 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#2563EB] mb-4"></div>
+            <p className="text-sm text-slate-500 dark:text-slate-400">Memuat data pengajuan...</p>
           </div>
         ) : (
           <div className="space-y-6">
 
-            <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-3.5">
-                  <div className={`p-3 rounded-full border ${getStatusColor()}`}>
-                    {getStatusIcon()}
+            {/* ==================== STATUS CARD ==================== */}
+            <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <div className="p-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-4">
+                    <div className={`p-3 rounded-2xl border ${getStatusColor()}`}>
+                      {getStatusIcon()}
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Status Pengajuan</span>
+                      <h3 className="text-lg font-bold text-slate-900 dark:text-white">{getStatusLabel()}</h3>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-xs text-gray-400 block font-medium">Status Pengajuan</span>
-                    <h3 className="text-lg font-bold text-gray-800">{getStatusLabel()}</h3>
-                  </div>
+
+                  <span className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider border self-start sm:self-auto ${getStatusColor()}`}>
+                    {status}
+                  </span>
                 </div>
 
-                <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border self-start sm:self-auto ${getStatusColor()}`}>
-                  {status}
-                </span>
+                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed bg-slate-50 dark:bg-slate-800/40 p-4 rounded-xl">
+                  {getStatusDescription()}
+                </p>
+
+                {adminNotes && (
+                  <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl border border-blue-100 dark:border-blue-800/50 space-y-2">
+                    <div className="flex items-center gap-2 text-blue-700 dark:text-blue-400 font-bold text-xs">
+                      <FiMessageSquare size={14} />
+                      <span>Catatan dari Admin</span>
+                    </div>
+                    <p className="text-sm text-blue-800 dark:text-blue-300">{adminNotes}</p>
+                  </div>
+                )}
               </div>
-
-              <p className="text-xs text-gray-600 leading-relaxed">
-                {getStatusDescription()}
-              </p>
-
-              {adminNotes && (
-                <div className="p-4 bg-blue-50/70 rounded-xl border border-blue-100 space-y-1">
-                  <div className="flex items-center gap-2 text-blue-900 font-bold text-xs">
-                    <FiMessageSquare size={14} />
-                    <span>Catatan dari Admin</span>
-                  </div>
-                  <p className="text-xs text-blue-800">{adminNotes}</p>
-                </div>
-              )}
             </div>
 
-            <div className="p-4 bg-blue-50 rounded-2xl border border-blue-100 flex items-start gap-3">
-              <div className="text-blue-600 mt-0.5 flex-shrink-0">
-                <FiInfo size={18} />
+            {/* ==================== INFO ALERT ==================== */}
+            <div className="p-5 bg-blue-50 dark:bg-blue-900/20 rounded-2xl border border-blue-100 dark:border-blue-800/50 flex items-start gap-4">
+              <div className="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0">
+                <FiInfo size={20} />
               </div>
-              <p className="text-xs text-blue-900 leading-relaxed">
+              <p className="text-sm text-blue-900 dark:text-blue-300 leading-relaxed">
                 Pastikan Anda sudah melengkapi <strong>Foto KTP</strong> dan <strong>Foto SIM</strong> di menu Profil sebelum mengirim pengajuan ini agar disetujui oleh Admin.
               </p>
             </div>
 
-            <form onSubmit={handleSubmitApplication} className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-4">
-              <h3 className="font-bold text-gray-800 text-base pb-2 border-b border-gray-100">Data Usaha Rental</h3>
+            {/* ==================== FORM ==================== */}
+            <form onSubmit={handleSubmitApplication} className="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 space-y-6">
+              <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800 text-[#2563EB] dark:text-blue-400 font-bold text-sm">
+                <FiShoppingBag size={18} />
+                <span>Data Usaha Rental</span>
+              </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-gray-700 block">Nama Usaha Rental (Opsional)</label>
+              {/* Nama Usaha */}
+              <div>
+                <label className={labelClass}>Nama Usaha Rental (Opsional)</label>
                 <div className="relative">
-                  <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                  <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 dark:text-slate-500">
                     <FiShoppingBag size={16} />
                   </span>
                   <input
@@ -352,22 +373,22 @@ export const RentalApplicationPage: React.FC = () => {
                     value={businessName}
                     onChange={(e) => setBusinessName(e.target.value)}
                     placeholder="Contoh: Maju Jaya Rent Car"
-                    className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-gray-800 placeholder-gray-400"
+                    className={inputClass}
                   />
                 </div>
               </div>
 
               {/* Peta Interaktif Leaflet */}
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap justify-between items-center gap-2">
-                  <label className="text-xs font-semibold text-gray-700 block">
+              <div className="space-y-2">
+                <div className="flex flex-wrap justify-between items-center gap-2 mb-2">
+                  <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block">
                     Tandai Lokasi Usaha di Peta <span className="text-red-500">*</span>
                   </label>
 
                   <div className="flex items-center gap-3">
                     {isGeocoding && (
-                      <span className="text-xs text-blue-600 animate-pulse flex items-center gap-1">
-                        <FiCompass className="animate-spin" size={12} /> Mengambil alamat...
+                      <span className="text-xs text-[#2563EB] dark:text-blue-400 animate-pulse flex items-center gap-1.5 font-medium">
+                        <FiCompass className="animate-spin" size={14} /> Mengambil alamat...
                       </span>
                     )}
 
@@ -375,31 +396,33 @@ export const RentalApplicationPage: React.FC = () => {
                       type="button"
                       onClick={handleGetCurrentLocation}
                       disabled={isLocating}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2563EB] dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 disabled:opacity-50 disabled:cursor-not-allowed transition-all bg-blue-50 dark:bg-blue-900/20 px-3 py-1.5 rounded-lg"
                     >
                       {isLocating ? (
                         <>
                           <div className="w-3 h-3 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-                          Mencari lokasi...
+                          Mencari...
                         </>
                       ) : (
                         <>
-                          <FiCrosshair size={13} /> Lokasi Saya
+                          <FiCrosshair size={14} /> Lokasi Saya
                         </>
                       )}
                     </button>
                   </div>
                 </div>
 
-                <p className="text-[11px] text-gray-500">Klik di peta, geser marker, atau gunakan tombol "Lokasi Saya" untuk menentukan lokasi usaha Anda.</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
+                  Klik di peta, geser marker, atau gunakan tombol "Lokasi Saya" untuk menentukan lokasi usaha Anda.
+                </p>
 
                 {locationError && (
-                  <p className="text-[11px] text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
+                  <p className="text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800/50 rounded-lg px-3 py-2 mb-2 font-medium">
                     {locationError}
                   </p>
                 )}
 
-                <div className="h-72 w-full rounded-xl overflow-hidden border border-gray-200 z-0 relative">
+                <div className="h-72 w-full rounded-2xl overflow-hidden border-2 border-slate-200 dark:border-slate-700 z-0 relative shadow-inner">
                   <MapContainer
                     ref={mapRef}
                     center={[latitude, longitude]}
@@ -419,16 +442,17 @@ export const RentalApplicationPage: React.FC = () => {
                 </div>
 
                 {hasSelectedLocation && (
-                  <p className="text-[11px] text-gray-500 italic">
+                  <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg inline-block mt-2">
                     Koordinat: {latitude.toFixed(5)}, {longitude.toFixed(5)}
                   </p>
                 )}
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-gray-700 block">Alamat Usaha / Domisili <span className="text-red-500">*</span></label>
+              {/* Alamat Usaha */}
+              <div>
+                <label className={labelClass}>Alamat Usaha / Domisili <span className="text-red-500">*</span></label>
                 <div className="relative">
-                  <span className="absolute inset-y-0 left-0 pl-3.5 pt-3 pointer-events-none text-gray-400">
+                  <span className="absolute top-3.5 left-3.5 pointer-events-none text-slate-400 dark:text-slate-500">
                     <FiMapPin size={16} />
                   </span>
                   <textarea
@@ -437,21 +461,22 @@ export const RentalApplicationPage: React.FC = () => {
                     onChange={(e) => setBusinessAddress(e.target.value)}
                     placeholder="Alamat akan terisi otomatis saat Anda menandai peta, atau dapat diisi manual..."
                     required
-                    className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-gray-800 placeholder-gray-400 resize-none"
+                    className="w-full pl-11 pr-4 py-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-4 focus:ring-[#2563EB]/10 dark:focus:ring-blue-500/20 focus:border-[#2563EB] dark:focus:border-blue-500 text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 transition-all font-medium resize-none"
                   />
                 </div>
               </div>
 
+              {/* Submit Button */}
               <div className="pt-2">
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                  className="w-full py-4 bg-[#2563EB] hover:bg-blue-700 text-white rounded-xl text-sm font-bold transition-all shadow-md shadow-blue-500/20 flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {isSubmitting ? (
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   ) : (
-                    <FiSend size={15} />
+                    <FiSend size={18} />
                   )}
                   {isSubmitting ? "Mengirim..." : "Kirim / Perbarui Pengajuan"}
                 </button>

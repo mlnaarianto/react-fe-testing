@@ -1,6 +1,16 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useSearchParams, useNavigate } from "react-router-dom";
-import { FiArrowLeft, FiSend, FiLock, FiTrash2, FiAlertTriangle } from "react-icons/fi";
+import { useSearchParams, useNavigate, Link } from "react-router-dom";
+import { 
+  FiArrowLeft, 
+  FiSend, 
+  FiLock, 
+  FiTrash2, 
+  FiAlertTriangle, 
+  FiSun,
+  FiMoon,
+  FiBell,
+  FiMenu
+} from "react-icons/fi";
 import api from "../lib/axios";
 import echo from "../lib/echo";
 import { useAuth } from "../hooks/useAuth";
@@ -15,18 +25,6 @@ export const ChatPage: React.FC = () => {
   const receiverName = searchParams.get("name") || "Perental";
   const receiverAvatarUrl = searchParams.get("avatar") || "";
 
-  // 🔴 FIX: sebelumnya ada fallback `|| "1"` di sini. Itu berbahaya --
-  // kalau param receiver_id hilang/kosong di URL (mis. link dari halaman
-  // daftar chat lupa menyertakannya), chat tetap bisa dipakai normal
-  // (pesan tetap terkirim & muncul di room), TAPI notifikasi
-  // (Notification::create di backend) diam-diam dibuat untuk user ID "1"
-  // -- bukan customer yang sebenarnya sedang diajak chat. Akibatnya
-  // penerima asli tidak pernah menerima notifikasi/badge, walau pesan
-  // chat itu sendiri terlihat terkirim sukses.
-  //
-  // Sekarang: kalau param tidak ada / kosong, jadikan null secara
-  // eksplisit supaya bisa dideteksi & diblokir SEBELUM sempat mengirim
-  // notifikasi ke user yang salah.
   const receiverIdParamRaw = searchParams.get("receiver_id");
   const receiverIdParam =
     receiverIdParamRaw && receiverIdParamRaw.trim() !== ""
@@ -37,7 +35,6 @@ export const ChatPage: React.FC = () => {
   const [inputText, setInputText] = useState<string>("");
   const [isLoadingMessages, setIsLoadingMessages] = useState<boolean>(true);
 
-  // State untuk modal/popup konfirmasi hapus pesan
   const [selectedMessageToDelete, setSelectedMessageToDelete] = useState<any | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -47,22 +44,55 @@ export const ChatPage: React.FC = () => {
 
   const [realChatId, setRealChatId] = useState<string | null>(null);
 
+  const [dark, setDark] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    const stored = localStorage.getItem("theme");
+    if (stored === "dark") return true;
+    if (stored === "light") return false;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches;
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (dark) {
+      root.classList.add("dark");
+      localStorage.setItem("theme", "dark");
+    } else {
+      root.classList.remove("dark");
+      localStorage.setItem("theme", "light");
+    }
+  }, [dark]);
+
+  const [hasNewNotifications, setHasNewNotifications] = useState(false);
+
+  const checkNotificationStatus = async () => {
+    try {
+      const response = await api.get("/api/notifications");
+      const notifications = response.data.data || [];
+      const hasUnread = notifications.some((n: any) => n.is_read === false);
+      setHasNewNotifications(hasUnread);
+    } catch (_) {}
+  };
+
+  useEffect(() => {
+    checkNotificationStatus();
+  }, []);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const channelName = `notifications.${user.id}`;
+    echo.private(channelName).listen(".notification.created", () => {
+      setHasNewNotifications(true);
+    });
+    return () => {
+      echo.leave(channelName);
+    };
+  }, [user?.id]);
+
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
-  // Menyeragamkan bentuk data pesan dari 3 sumber berbeda (fetch riwayat,
-  // event Echo 'message.sent', dan response setelah kirim pesan) menjadi
-  // satu format konsisten yang dipakai UI.
-  //
-  // PENTING: nama pengirim SENGAJA tidak diambil dari field 'sender_name'
-  // backend, karena backend tidak pernah mengirim field flat 'sender_name'
-  // yang reliable -- terutama di payload event socket, yang kadang tidak
-  // menyertakannya sama sekali. Pola ini sama persis dengan
-  // _normalizeMessage di ChatPage Flutter. Karena room chat ini selalu
-  // 1-lawan-1 (chatId unik per pasangan user <-> admin/CS), nama pengirim
-  // bisa disimpulkan dengan aman hanya dari sender_id, tanpa bergantung ke
-  // bentuk response backend yang bisa berubah-ubah.
   const normalizeMessage = (raw: any) => {
     const senderId = raw?.sender_id != null ? String(raw.sender_id) : "";
     const senderName =
@@ -77,22 +107,12 @@ export const ChatPage: React.FC = () => {
     };
   };
 
-  // 🔴 FIX: log eksplisit begitu terdeteksi halaman ini dibuka tanpa
-  // receiver_id yang valid, supaya kejadian ini gampang ditemukan lewat
-  // console / error tracking (mis. Sentry) daripada gagal diam-diam.
   useEffect(() => {
     if (!authLoading && user && chatId && !receiverIdParam) {
-      console.error(
-        `ChatPage dibuka tanpa receiver_id yang valid (room=${chatId}). ` +
-          `Notifikasi TIDAK akan dikirim sampai halaman ini dibuka ulang ` +
-          `dengan receiver_id yang benar dari daftar percakapan.`
-      );
+      console.error(`ChatPage dibuka tanpa receiver_id yang valid (room=${chatId}).`);
     }
   }, [authLoading, user, chatId, receiverIdParam]);
 
-  // 1. Fetch Pesan Awal & Resolve ID numeric asli.
-  // Menunggu user siap supaya normalizeMessage memakai currentUserId yang
-  // sudah terisi (bukan string kosong dari render pertama).
   useEffect(() => {
     if (!chatId || authLoading || !user) return;
 
@@ -121,7 +141,6 @@ export const ChatPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatId, authLoading, user?.id]);
 
-  // 2. Real-time Listener menggunakan Laravel Echo & Reverb
   useEffect(() => {
     if (!realChatId) return;
 
@@ -130,17 +149,14 @@ export const ChatPage: React.FC = () => {
 
     channel.listen(".message.sent", (e: any) => {
       const normalized = normalizeMessage(e.message);
-
       setMessages((prev) => {
         const alreadyExists = prev.some((m) => m.id === normalized.id);
         if (alreadyExists) return prev;
         return [...prev, normalized];
       });
-
       setTimeout(scrollToBottom, 100);
     });
 
-    // Tangkap event pesan dihapus secara real-time
     channel.listen(".message.deleted", (e: any) => {
       const deletedId = e.message_id;
       setMessages((prev) => prev.filter((m) => m.id !== deletedId));
@@ -156,14 +172,8 @@ export const ChatPage: React.FC = () => {
     e.preventDefault();
     if (!inputText.trim() || !chatId) return;
 
-    // 🔴 FIX: blokir pengiriman kalau receiver_id tidak ada/valid.
-    // Lebih baik user tidak bisa kirim pesan sama sekali daripada pesan
-    // terkirim tapi notifikasi diam-diam nyasar ke user lain.
     if (!receiverIdParam) {
-      alert(
-        "Tidak bisa mengirim pesan: penerima tidak teridentifikasi. " +
-          "Silakan kembali ke daftar percakapan dan buka chat ini lagi."
-      );
+      alert("Tidak bisa mengirim pesan: penerima tidak teridentifikasi.");
       return;
     }
 
@@ -198,27 +208,18 @@ export const ChatPage: React.FC = () => {
     }
   };
 
-  // Fungsi untuk menghapus pesan
   const handleDeleteMessage = async (msgToDelete: any) => {
     if (!msgToDelete || !msgToDelete.id) return;
-
     const messageId = msgToDelete.id;
 
-    // Optimistic update: hapus dari UI terlebih dahulu
     setMessages((prev) => prev.filter((m) => m.id !== messageId));
     setSelectedMessageToDelete(null);
 
     try {
-      // Axios sudah melempar error untuk status non-2xx, jadi tidak perlu
-      // cek status manual (204 juga dianggap sukses).
       await api.delete(`/api/messages/${messageId}`);
     } catch (err: any) {
       console.error("Gagal menghapus pesan:", err.response?.data || err.message);
       alert("Gagal menghapus pesan. Silakan coba lagi.");
-
-      // Rollback jika gagal: fetch ulang dan normalisasi ulang datanya.
-      // Dibungkus sendiri supaya kegagalan rollback (mis. jaringan putus)
-      // tidak menjadi unhandled rejection.
       try {
         const resMessages = await api.get(`/api/chats/${chatId}/messages`);
         if (resMessages.data?.data) {
@@ -250,27 +251,24 @@ export const ChatPage: React.FC = () => {
     const date = new Date(rawTime);
     if (isNaN(date.getTime())) return "";
     const now = new Date();
-
-    const isToday =
-      date.getDate() === now.getDate() &&
-      date.getMonth() === now.getMonth() &&
-      date.getFullYear() === now.getFullYear();
-
+    const isToday = date.toDateString() === now.toDateString();
+    
     const yesterday = new Date();
     yesterday.setDate(now.getDate() - 1);
-    const isYesterday =
-      date.getDate() === yesterday.getDate() &&
-      date.getMonth() === yesterday.getMonth() &&
-      date.getFullYear() === yesterday.getFullYear();
+    const isYesterday = date.toDateString() === yesterday.toDateString();
 
     if (isToday) return "Hari ini";
     if (isYesterday) return "Kemarin";
-
     return date.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
   };
 
   if (authLoading) {
-    return <div className="min-h-screen bg-gray-50 flex items-center justify-center">Memuat sesi...</div>;
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center">
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#2563EB] mb-4"></div>
+        <p className="text-slate-500 dark:text-slate-400 text-sm">Memuat sesi...</p>
+      </div>
+    );
   }
 
   if (!user) {
@@ -278,27 +276,20 @@ export const ChatPage: React.FC = () => {
     return null;
   }
 
-  // 🔴 FIX: tampilkan halaman peringatan yang jelas kalau chat dibuka
-  // tanpa receiver_id yang valid, daripada membiarkan user mengetik &
-  // mengira pesan+notifikasi terkirim normal padahal tidak.
   if (chatId && !receiverIdParam) {
     return (
       <AppLayout user={user} logout={logout}>
-        <div className="max-w-lg mx-auto mt-10 bg-white p-6 rounded-2xl border border-red-200 shadow-sm text-center">
-          <div className="w-14 h-14 mx-auto mb-4 rounded-full bg-red-50 text-red-600 flex items-center justify-center">
-            <FiAlertTriangle size={26} />
+        <div className="max-w-lg mx-auto mt-10 bg-white dark:bg-slate-900 p-8 rounded-3xl border border-red-200 dark:border-red-900/50 shadow-sm text-center">
+          <div className="w-16 h-16 mx-auto mb-5 rounded-full bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 flex items-center justify-center">
+            <FiAlertTriangle size={32} />
           </div>
-          <h3 className="text-lg font-bold text-gray-800 mb-2">Chat tidak bisa dibuka</h3>
-          <p className="text-sm text-gray-500 mb-6">
-            Data penerima pesan tidak ditemukan pada tautan ini, sehingga notifikasi
-            tidak bisa dikirim dengan benar. Silakan kembali ke daftar percakapan dan
-            buka chat ini lagi.
-          </p>
+          <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Chat tidak bisa dibuka</h3>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mb-8">Data penerima pesan tidak ditemukan.</p>
           <button
             onClick={() => navigate(-1)}
-            className="px-4 py-2 bg-red-600 text-white rounded-xl text-sm font-semibold hover:bg-red-700 transition-colors"
+            className="w-full py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-bold transition-colors"
           >
-            Kembali ke daftar percakapan
+            Kembali
           </button>
         </div>
       </AppLayout>
@@ -307,154 +298,180 @@ export const ChatPage: React.FC = () => {
 
   return (
     <AppLayout user={user} logout={logout}>
-      <div className="mb-6 bg-white rounded-xl border border-gray-100 shadow-sm px-4 sm:px-5 py-3.5 flex items-center justify-between">
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            onClick={() => navigate(-1)}
-            aria-label="Kembali"
-            className="p-2 -ml-2 text-gray-500 hover:text-gray-900 hover:bg-gray-100 rounded-full transition-colors cursor-pointer shrink-0"
-          >
-            <FiArrowLeft size={18} />
-          </button>
-
-          <div className="relative w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center overflow-hidden font-semibold text-xs shrink-0">
-            {receiverAvatarUrl ? (
-              <img src={receiverAvatarUrl} alt={receiverName} className="w-full h-full object-cover" />
-            ) : (
-              getInitials(receiverName)
-            )}
-            <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white" />
-          </div>
-
-          <div className="min-w-0">
-            <h3 className="text-base font-bold text-gray-800 leading-tight truncate">{receiverName}</h3>
-            <p className="text-xs text-emerald-600 leading-tight">Online</p>
-          </div>
-        </div>
-
-        <span className="hidden sm:flex items-center gap-1.5 px-3 py-1 bg-blue-50 text-blue-600 rounded-full text-xs font-semibold shrink-0">
-          <FiLock size={11} /> Terenkripsi
-        </span>
-      </div>
-
-      <div className="min-h-[45vh] pb-28">
-        {isLoadingMessages ? (
-          <div className="flex justify-center py-16">
-            <div className="animate-spin rounded-full h-7 w-7 border-2 border-gray-200 border-t-blue-600" />
-          </div>
-        ) : messages.length === 0 ? (
-          <div className="text-center py-16 text-gray-400 bg-white rounded-xl border border-gray-100 text-sm">
-            <FiLock size={32} className="mx-auto mb-2 opacity-40" />
-            <p className="text-gray-700 font-medium text-sm">Pesan aman dan terenkripsi</p>
-            <p className="text-gray-400 text-xs mt-1">
-              Mulai percakapan terkait penyewaan kendaraan dengan {receiverName}.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {messages.map((msg, index) => {
-              const isMe = String(msg.sender_id) === String(currentUserId);
-
-              let showDateSeparator = false;
-              if (msg.created_at) {
-                if (index === 0) {
-                  showDateSeparator = true;
-                } else {
-                  const prevMsg = messages[index - 1];
-                  if (prevMsg.created_at && msg.created_at) {
-                    const prevDate = new Date(prevMsg.created_at);
-                    const currDate = new Date(msg.created_at);
-                    showDateSeparator = prevDate.toDateString() !== currDate.toDateString();
-                  }
-                }
-              }
-
-              return (
-                <React.Fragment key={msg.id || index}>
-                  {showDateSeparator && msg.created_at && (
-                    <div className="flex justify-center my-4">
-                      <span className="px-3 py-1 bg-gray-100 rounded-full text-[11px] font-medium text-gray-500">
-                        {formatDateSeparator(msg.created_at)}
-                      </span>
-                    </div>
-                  )}
-
-                  <div className={`flex ${isMe ? "justify-end" : "justify-start"}`}>
-                    <div
-                      onClick={isMe ? () => setSelectedMessageToDelete(msg) : undefined}
-                      title={isMe ? "Klik untuk opsi hapus pesan" : ""}
-                      className={`max-w-[85%] sm:max-w-[55%] rounded-2xl px-4 py-2.5 space-y-1 ${
-                        isMe
-                          ? "bg-blue-600 text-white rounded-br-md cursor-pointer hover:bg-blue-700 transition-colors"
-                          : "bg-white text-gray-900 rounded-bl-md border border-gray-100 shadow-sm"
-                      }`}
-                    >
-                      <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{msg.text}</p>
-                      <div
-                        className={`text-[10px] ${
-                          isMe ? "text-blue-100 text-right" : "text-gray-400 text-left"
-                        }`}
-                      >
-                        {formatTime(msg.created_at)}
-                      </div>
-                    </div>
-                  </div>
-                </React.Fragment>
-              );
-            })}
-            <div ref={messagesEndRef} />
-          </div>
-        )}
-      </div>
-
-      {/* Modal / Bottom Sheet Konfirmasi Hapus Pesan */}
-      {selectedMessageToDelete && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-6 shadow-xl animate-in fade-in zoom-in-95 duration-200">
-            <h3 className="text-lg font-bold text-gray-800 mb-2">Hapus Pesan</h3>
-            <p className="text-sm text-gray-600 mb-6">
-              Apakah Anda yakin ingin menghapus pesan ini? Pesan yang dihapus akan hilang dari sistem.
-            </p>
-            <div className="flex items-center justify-end gap-3">
+      {(toggleSidebar) => (
+        <div className="flex flex-col h-full w-full bg-slate-50 dark:bg-slate-950">
+          
+          {/* ==================== NAVBAR KHUSUS CHAT ==================== */}
+          <div className="flex items-center justify-between px-4 sm:px-6 py-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+              
+              {/* Tombol Toggle Sidebar */}
               <button
-                type="button"
-                onClick={() => setSelectedMessageToDelete(null)}
-                className="px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-100 rounded-xl transition-colors cursor-pointer"
+                onClick={toggleSidebar}
+                aria-label="Toggle Sidebar"
+                className="p-2 -ml-2 text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors cursor-pointer shrink-0"
+                title="Tutup/Buka Sidebar"
               >
-                Batal
+                <FiMenu size={20} />
               </button>
+
+              {/* Tombol Kembali */}
               <button
-                type="button"
-                onClick={() => handleDeleteMessage(selectedMessageToDelete)}
-                className="px-4 py-2 text-sm font-semibold bg-red-600 text-white hover:bg-red-700 rounded-xl transition-colors cursor-pointer flex items-center gap-2"
+                onClick={() => navigate(-1)}
+                aria-label="Kembali"
+                className="p-2 text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors cursor-pointer shrink-0"
               >
-                <FiTrash2 size={16} /> Hapus
+                <FiArrowLeft size={20} />
               </button>
+
+              {/* Info Profil */}
+              <div className="relative w-10 h-10 rounded-full bg-[#2563EB]/10 text-[#2563EB] dark:text-blue-400 flex items-center justify-center overflow-hidden font-bold text-sm shrink-0 ml-1">
+                {receiverAvatarUrl ? (
+                  <img src={receiverAvatarUrl} alt={receiverName} className="w-full h-full object-cover" />
+                ) : (
+                  getInitials(receiverName)
+                )}
+                <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900" />
+              </div>
+
+              <div className="min-w-0 ml-1">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white leading-tight truncate">{receiverName}</h3>
+                <p className="text-xs text-emerald-600 dark:text-emerald-400 leading-tight font-medium">Aktif sekarang</p>
+              </div>
+            </div>
+
+            {/* Tombol Toggle Tema & Notifikasi */}
+            <div className="flex items-center gap-1 sm:gap-2">
+              <button
+                onClick={() => setDark(!dark)}
+                className="p-2 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-all cursor-pointer"
+                title="Ganti Tema"
+              >
+                {dark ? <FiSun className="h-5 w-5" /> : <FiMoon className="h-5 w-5" />}
+              </button>
+
+              <Link
+                to="/notifications"
+                onClick={() => setHasNewNotifications(false)}
+                className="relative p-2 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-all flex items-center justify-center cursor-pointer"
+                title="Notifikasi"
+              >
+                <FiBell className="h-5 w-5" />
+                {hasNewNotifications && (
+                  <span className="absolute top-1.5 right-1.5 flex h-2.5 w-2.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500 border-2 border-white dark:border-slate-900"></span>
+                  </span>
+                )}
+              </Link>
             </div>
           </div>
+
+          {/* ==================== AREA PESAN ==================== */}
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-2">
+            {isLoadingMessages ? (
+              <div className="flex h-full items-center justify-center">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#2563EB]" />
+              </div>
+            ) : messages.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-full text-center px-4">
+                <div className="w-20 h-20 bg-slate-100 dark:bg-slate-900 rounded-full flex items-center justify-center text-slate-300 dark:text-slate-600 mb-4">
+                  <FiLock size={32} />
+                </div>
+                <h3 className="text-slate-800 dark:text-slate-200 font-bold mb-1">Pesan aman dan terenkripsi</h3>
+                <p className="text-slate-500 dark:text-slate-400 text-sm max-w-sm">
+                  Mulai percakapan terkait penyewaan kendaraan dengan {receiverName}.
+                </p>
+              </div>
+            ) : (
+              messages.map((msg, index) => {
+                const isMe = String(msg.sender_id) === String(currentUserId);
+
+                let showDateSeparator = false;
+                if (msg.created_at) {
+                  if (index === 0) {
+                    showDateSeparator = true;
+                  } else {
+                    const prevMsg = messages[index - 1];
+                    if (prevMsg.created_at && msg.created_at) {
+                      const prevDate = new Date(prevMsg.created_at);
+                      const currDate = new Date(msg.created_at);
+                      showDateSeparator = prevDate.toDateString() !== currDate.toDateString();
+                    }
+                  }
+                }
+
+                return (
+                  <React.Fragment key={msg.id || index}>
+                    {showDateSeparator && msg.created_at && (
+                      <div className="flex justify-center my-4">
+                        <span className="px-3 py-1 bg-slate-200/50 dark:bg-slate-800/80 rounded-full text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          {formatDateSeparator(msg.created_at)} {formatTime(msg.created_at)}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className={`flex items-end gap-2 group ${isMe ? "justify-end" : "justify-start"}`}>
+                      
+                      {isMe && (
+                        <button
+                          onClick={() => setSelectedMessageToDelete(msg)}
+                          className="opacity-0 group-hover:opacity-100 transition-opacity p-1.5 text-slate-400 hover:text-red-500 rounded-full mb-1"
+                          title="Hapus pesan"
+                        >
+                          <FiTrash2 size={16} />
+                        </button>
+                      )}
+
+                      <div
+                        onClick={isMe ? () => setSelectedMessageToDelete(msg) : undefined}
+                        className={`max-w-[85%] sm:max-w-[70%] rounded-3xl px-4 py-2.5 ${
+                          isMe
+                            ? "bg-[#2563EB] text-white rounded-br-sm cursor-pointer shadow-md shadow-blue-500/10"
+                            : "bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-bl-sm shadow-sm"
+                        }`}
+                      >
+                        <p className="text-[14px] leading-relaxed whitespace-pre-wrap break-words">{msg.text}</p>
+                      </div>
+                    </div>
+                  </React.Fragment>
+                );
+              })
+            )}
+            <div ref={messagesEndRef} />
+          </div>
+
+          {/* ==================== INPUT AREA ==================== */}
+          <div className="p-3 sm:p-4 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shrink-0">
+            <form
+              onSubmit={handleSendMessage}
+              className="flex items-center gap-3 max-w-4xl mx-auto"
+            >
+              {/* Input Text (Emoji dihilangkan, padding disesuaikan) */}
+              <div className="relative flex-1 flex items-center bg-slate-100 dark:bg-slate-800 border-none rounded-full px-5 py-3">
+                <input
+                  type="text"
+                  value={inputText}
+                  onChange={(e) => setInputText(e.target.value)}
+                  placeholder="Ketik pesan..."
+                  className="flex-1 bg-transparent border-none text-[15px] focus:outline-none text-slate-900 dark:text-white placeholder-slate-500"
+                />
+              </div>
+
+              {/* Tombol Kirim */}
+              <button
+                type="submit"
+                disabled={!inputText.trim()}
+                aria-label="Kirim pesan"
+                className="w-11 h-11 sm:w-12 sm:h-12 shrink-0 bg-[#2563EB] hover:bg-blue-700 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-600 text-white rounded-full transition-all flex items-center justify-center shadow-md shadow-blue-500/20 disabled:shadow-none"
+              >
+                <FiSend size={20} className={inputText.trim() ? "translate-x-0.5 -translate-y-0.5" : ""} />
+              </button>
+            </form>
+          </div>
+
         </div>
       )}
-
-      <form
-        onSubmit={handleSendMessage}
-        className="sticky bottom-4 sm:bottom-6 bg-white p-2.5 rounded-2xl border border-gray-200 shadow-md flex items-center gap-2"
-      >
-        <input
-          type="text"
-          value={inputText}
-          onChange={(e) => setInputText(e.target.value)}
-          placeholder="Ketik pesan..."
-          className="flex-1 px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-gray-800"
-        />
-        <button
-          type="submit"
-          disabled={!inputText.trim()}
-          aria-label="Kirim pesan"
-          className="w-10 h-10 shrink-0 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-400 text-white rounded-full transition-colors flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
-        >
-          <FiSend size={16} />
-        </button>
-      </form>
     </AppLayout>
   );
 };

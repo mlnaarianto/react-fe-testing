@@ -8,7 +8,10 @@ import {
   FiKey, 
   FiUserCheck, 
   FiMessageSquare, 
-  FiX 
+  FiX,
+  FiCheckCircle,
+  FiXCircle,
+  FiInfo
 } from "react-icons/fi";
 import { MdQrCode } from "react-icons/md";
 import { useAuth } from "../hooks/useAuth";
@@ -90,24 +93,6 @@ export const HistoryPage: React.FC = () => {
     }
   };
 
-  // Navigasi ke Halaman Chat Penyewa <-> Perental (Pemilik Mobil).
-  //
-  // 🔴 FIX (menyamakan pola guard dengan _openChatWithRentalOwner /
-  // _openChatWithRenter / _openChatWithDriver di file-file lain -- BUKAN
-  // meniru _openChatWithOwner versi Flutter BookingHistoryPage apa adanya,
-  // karena versi itu sendiri masih memakai fallback hardcode lama):
-  // - SEBELUMNYA ada fallback `carData.user_id ? ... : "2"` dan
-  //   `user?.id ? ... : "3"`. Fallback ini berbahaya: kalau relasi
-  //   pemilik mobil (`car.user`/`car.owner`) belum ter-load dari backend,
-  //   atau data user login belum siap, chat tetap dibuka tapi diam-diam
-  //   memakai ID yang SALAH (owner fiktif ID 2, atau seolah penyewa login
-  //   sebagai user ID 3) tanpa pemberitahuan apapun. Sekarang di-guard
-  //   eksplisit: kalau ID tidak valid, tampilkan alert dan batalkan
-  //   navigasi.
-  // - SEBELUMNYA juga TIDAK menyertakan parameter `receiver_id` di query
-  //   string, padahal ChatPage.tsx mewajibkan receiver_id ada (lihat guard
-  //   "Chat tidak bisa dibuka"). Tanpa parameter ini, tombol "Chat
-  //   Perental" SELALU berakhir di halaman error tersebut.
   const handleOpenChat = (carData: any) => {
     if (!carData) {
       alert("Informasi kendaraan tidak tersedia.");
@@ -133,12 +118,10 @@ export const HistoryPage: React.FC = () => {
     }
 
     const ownerName = (ownerMap && ownerMap.name) || "Perental";
+    // 🟢 PERBAIKAN TS: Menggunakan ownerMap.avatar bukan ownerAvatar
     const ownerAvatar = (ownerMap && ownerMap.avatar) ? String(ownerMap.avatar) : "";
     const currentUserId = String(user.id);
 
-    // PENTING: skema "room_rental_{ownerId}_user_{currentUserId}" ini
-    // harus PERSIS SAMA dengan yang dipakai sisi Perental
-    // (RentalsBookingPage.handleOpenChatWithRenter) untuk room yang sama.
     const uniqueChatId = `room_rental_${ownerId}_user_${currentUserId}`;
 
     const params = new URLSearchParams({
@@ -166,18 +149,34 @@ export const HistoryPage: React.FC = () => {
     switch (status) {
       case "confirmed":
       case "active":
-        return <span className="px-3 py-1 bg-blue-50 text-blue-600 rounded-full text-xs font-bold uppercase">Berlangsung</span>;
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-lg text-xs font-bold uppercase tracking-wider border border-blue-100 dark:border-blue-800/50">
+            <FiClock size={12} /> Berlangsung
+          </span>
+        );
       case "completed":
-        return <span className="px-3 py-1 bg-green-50 text-green-600 rounded-full text-xs font-bold uppercase">Selesai</span>;
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400 rounded-lg text-xs font-bold uppercase tracking-wider border border-green-100 dark:border-green-800/50">
+            <FiCheckCircle size={12} /> Selesai
+          </span>
+        );
       case "cancelled":
-        return <span className="px-3 py-1 bg-red-50 text-red-600 rounded-full text-xs font-bold uppercase">Dibatalkan</span>;
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-lg text-xs font-bold uppercase tracking-wider border border-red-100 dark:border-red-800/50">
+            <FiXCircle size={12} /> Dibatalkan
+          </span>
+        );
       default:
-        return <span className="px-3 py-1 bg-orange-50 text-orange-600 rounded-full text-xs font-bold uppercase">Menunggu</span>;
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-orange-50 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 rounded-lg text-xs font-bold uppercase tracking-wider border border-orange-100 dark:border-orange-800/50">
+            <FiInfo size={12} /> Menunggu
+          </span>
+        );
     }
   };
 
   if (authLoading) {
-    return <div className="min-h-screen bg-white" />;
+    return <div className="min-h-screen bg-slate-50 dark:bg-slate-950" />;
   }
 
   if (!user) {
@@ -189,38 +188,69 @@ export const HistoryPage: React.FC = () => {
     <AppLayout user={user} logout={logout}>
       <div className="max-w-5xl mx-auto space-y-6 pb-12">
         
-        {/* Header Halaman */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-          <h1 className="text-2xl font-bold text-gray-800">Riwayat Pemesanan</h1>
-          <p className="text-sm text-gray-500 mt-1">Kelola dan pantau status pemesanan kendaraan rental Anda.</p>
+        {/* ==================== HEADER ==================== */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
+              Riwayat Pemesanan
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              Kelola dan pantau status pemesanan kendaraan rental Anda.
+            </p>
+          </div>
+          <button
+            onClick={fetchBookings}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shadow-sm self-start sm:self-auto"
+          >
+            <FiRefreshCw size={16} /> Segarkan Data
+          </button>
         </div>
 
-        {/* Konten Utama */}
+        {/* ==================== KONTEN UTAMA ==================== */}
         {isLoading ? (
-          <div className="flex justify-center items-center py-24 bg-white rounded-2xl border border-gray-100 shadow-sm">
-            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"></div>
+          <div className="space-y-4">
+            {[1, 2].map((i) => (
+              <div key={i} className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 animate-pulse">
+                <div className="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-4 mb-4">
+                  <div className="space-y-2">
+                    <div className="h-5 w-40 bg-slate-100 dark:bg-slate-800 rounded" />
+                    <div className="h-3 w-24 bg-slate-100 dark:bg-slate-800 rounded" />
+                  </div>
+                  <div className="h-6 w-24 bg-slate-100 dark:bg-slate-800 rounded-lg" />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="h-4 w-full bg-slate-100 dark:bg-slate-800 rounded" />
+                  <div className="h-4 w-full bg-slate-100 dark:bg-slate-800 rounded" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : errorMessage ? (
-          <div className="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-gray-100 shadow-sm text-center px-4">
-            <div className="p-4 bg-red-50 text-red-600 rounded-full mb-3">
+          <div className="flex flex-col items-center justify-center py-20 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 text-center px-4">
+            <div className="p-4 bg-red-50 dark:bg-red-900/30 text-red-500 rounded-full mb-4">
               <FiAlertCircle className="w-8 h-8" />
             </div>
-            <p className="text-gray-700 font-medium mb-4">{errorMessage}</p>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Gagal Memuat Data</h3>
+            <p className="text-slate-500 dark:text-slate-400 mb-6">{errorMessage}</p>
             <button
               onClick={fetchBookings}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition-all"
+              className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#2563EB] text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition-all shadow-sm"
             >
               <FiRefreshCw className="w-4 h-4" /> Coba Lagi
             </button>
           </div>
         ) : bookings.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-24 bg-white rounded-2xl border border-gray-100 shadow-sm text-center px-4">
-            <FiClock size={40} className="text-gray-300 mb-3" />
-            <p className="text-gray-600 font-semibold text-lg">Belum ada riwayat pemesanan.</p>
-            <p className="text-gray-400 text-sm mt-1">Pemesanan kendaraan yang Anda lakukan akan muncul di sini.</p>
+          <div className="flex flex-col items-center justify-center py-24 bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-200 dark:border-slate-800 text-center px-4">
+            <div className="w-20 h-20 bg-slate-50 dark:bg-slate-800 rounded-full flex items-center justify-center text-slate-300 dark:text-slate-600 mb-4">
+              <FiClock size={40} />
+            </div>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">Belum Ada Riwayat</h3>
+            <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+              Pemesanan kendaraan yang Anda lakukan akan muncul di sini.
+            </p>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-5">
             {bookings.map((booking) => {
               const car = booking.car || {};
               const driver = booking.driver;
@@ -231,86 +261,116 @@ export const HistoryPage: React.FC = () => {
               const isPaid = paymentStatus === "paid";
 
               return (
-                <div key={booking.id} className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm space-y-4">
+                <div key={booking.id} className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm hover:shadow-md transition-shadow">
                   
-                  {/* Header Card */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-gray-100">
+                  {/* HEADER CARD */}
+                  <div className="p-5 sm:p-6 bg-slate-50/50 dark:bg-slate-800/20 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <h3 className="font-bold text-gray-800 text-lg">{car.name || "Mobil Rental"}</h3>
-                      <p className="text-xs text-gray-400">ID Booking: #{booking.id}</p>
+                      <h3 className="font-bold text-slate-900 dark:text-white text-lg sm:text-xl">{car.name || "Mobil Rental"}</h3>
+                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">ID Booking: #{booking.id}</p>
                     </div>
                     <div>{getStatusBadge(status)}</div>
                   </div>
 
-                  {/* Informasi Detail */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-gray-600">
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <FiCalendar className="text-gray-400" />
-                        <span>Periode: <strong>{formatDate(booking.start_date)}</strong> s/d <strong>{formatDate(booking.end_date)}</strong></span>
+                  {/* INFORMASI DETAIL */}
+                  <div className="p-5 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-3">
+                      <div className="flex items-start gap-3">
+                        <div className="p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 rounded-lg shrink-0">
+                          <FiCalendar size={16} />
+                        </div>
+                        <div>
+                          <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">Periode Sewa</p>
+                          <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                            {formatDate(booking.start_date)} <span className="text-slate-400 mx-1">s/d</span> {formatDate(booking.end_date)}
+                          </p>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <FiClock className="text-gray-400" />
-                        <span>Durasi: <strong>{booking.total_days} Hari</strong></span>
+                      <div className="flex items-start gap-3">
+                        <div className="p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 rounded-lg shrink-0">
+                          <FiClock size={16} />
+                        </div>
+                        <div>
+                          <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">Durasi</p>
+                          <p className="text-sm font-medium text-slate-800 dark:text-slate-200">{booking.total_days} Hari</p>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <FiKey className="text-gray-400" />
-                        <span>Layanan: <strong className={withDriver ? "text-indigo-600" : "text-gray-800"}>{withDriver ? "Dengan Driver" : "Lepas Kunci"}</strong></span>
+                    <div className="space-y-3">
+                      <div className="flex items-start gap-3">
+                        <div className="p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 rounded-lg shrink-0">
+                          <FiKey size={16} />
+                        </div>
+                        <div>
+                          <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">Layanan</p>
+                          <p className={`text-sm font-bold ${withDriver ? "text-indigo-600 dark:text-indigo-400" : "text-slate-800 dark:text-slate-200"}`}>
+                            {withDriver ? "Dengan Driver" : "Lepas Kunci"}
+                          </p>
+                        </div>
                       </div>
                       {withDriver && driver && (
-                        <div className="flex items-center gap-2">
-                          <FiUserCheck className="text-green-600" />
-                          <span>Driver: <strong className="text-green-600">{driver.name}</strong></span>
+                        <div className="flex items-start gap-3">
+                          <div className="p-2 bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400 rounded-lg shrink-0">
+                            <FiUserCheck size={16} />
+                          </div>
+                          <div>
+                            <p className="text-[11px] font-semibold text-green-600/70 dark:text-green-400/70 uppercase tracking-wider mb-0.5">Nama Driver</p>
+                            <p className="text-sm font-bold text-green-700 dark:text-green-400">{driver.name}</p>
+                          </div>
                         </div>
                       )}
                     </div>
                   </div>
 
-                  {/* Informasi Pembayaran & Total */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-gray-50 p-4 rounded-xl gap-4">
+                  {/* INFORMASI PEMBAYARAN & TOTAL */}
+                  <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/40 border-y border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                      <span className="text-xs text-gray-400 block">Metode & Status Pembayaran</span>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="text-xs font-bold uppercase text-gray-700">{paymentMethod === "qris" ? "QRIS" : "Bayar di Tempat (COD)"}</span>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${isPaid ? "bg-green-100 text-green-700" : "bg-orange-100 text-orange-700"}`}>
+                      <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">Status Pembayaran</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase bg-white dark:bg-slate-900 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700">
+                          {paymentMethod === "qris" ? "QRIS" : "COD"}
+                        </span>
+                        <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border ${
+                          isPaid 
+                            ? "bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 border-green-200 dark:border-green-800/50" 
+                            : "bg-orange-50 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400 border-orange-200 dark:border-orange-800/50"
+                        }`}>
                           {isPaid ? "Lunas" : "Belum Bayar"}
                         </span>
                       </div>
                     </div>
 
-                    <div className="text-right">
-                      <span className="text-xs text-gray-400 block">Total Biaya</span>
-                      <span className="text-base font-bold text-blue-600">{formatPrice(booking.total_price)}</span>
+                    <div className="sm:text-right">
+                      <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-0.5">Total Biaya</span>
+                      <span className="text-xl font-black text-[#2563EB] dark:text-blue-400">{formatPrice(booking.total_price)}</span>
                     </div>
                   </div>
 
-                  {/* Tombol Aksi */}
-                  <div className="flex flex-wrap items-center gap-2 pt-2">
+                  {/* TOMBOL AKSI */}
+                  <div className="p-5 sm:p-6 flex flex-wrap items-center gap-3">
                     {!isPaid && paymentMethod === "qris" && status !== "cancelled" && (
                       <button
                         onClick={() => setSelectedBookingForQris(booking)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold shadow-sm transition-all"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#2563EB] hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-500/20 transition-all"
                       >
-                        <MdQrCode size={14} /> Bayar via QRIS
+                        <MdQrCode size={16} /> Bayar via QRIS
                       </button>
                     )}
 
                     <button
                       onClick={() => handleOpenChat(car)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-semibold shadow-sm transition-all cursor-pointer"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-teal-50 dark:bg-teal-900/20 text-teal-600 dark:text-teal-400 border border-teal-200 dark:border-teal-800/50 hover:bg-teal-100 dark:hover:bg-teal-900/40 rounded-xl text-xs font-bold transition-all cursor-pointer"
                     >
-                      <FiMessageSquare size={14} /> Chat Perental
+                      <FiMessageSquare size={16} /> Chat Perental
                     </button>
 
                     {status === "pending" && (
                       <button
                         onClick={() => handleCancelBooking(booking.id)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-red-50 text-red-600 border border-red-200 rounded-xl text-xs font-semibold transition-all ml-auto"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-white dark:bg-slate-900 text-red-600 dark:text-red-400 border border-slate-200 dark:border-slate-700 hover:bg-red-50 dark:hover:bg-red-900/20 hover:border-red-200 dark:hover:border-red-800/50 rounded-xl text-xs font-bold transition-all sm:ml-auto"
                       >
-                        <FiX size={14} /> Batalkan Pesanan
+                        <FiX size={16} /> Batalkan Pesanan
                       </button>
                     )}
                   </div>
@@ -321,25 +381,27 @@ export const HistoryPage: React.FC = () => {
           </div>
         )}
 
-        {/* Modal QRIS */}
+        {/* ==================== MODAL QRIS ==================== */}
         {selectedBookingForQris && (
-          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-            <div className="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl text-center relative">
+          <div className="fixed inset-0 bg-slate-900/60 dark:bg-black/80 z-[9999] flex items-center justify-center p-4 backdrop-blur-sm">
+            <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-sm w-full p-6 sm:p-8 shadow-2xl relative border border-slate-200 dark:border-slate-800 text-center">
               <button
                 onClick={() => setSelectedBookingForQris(null)}
-                className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
+                className="absolute top-4 right-4 p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white rounded-full transition-colors"
               >
-                <FiX size={20} />
+                <FiX size={18} />
               </button>
 
-              <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto">
-                <MdQrCode size={24} />
+              <div className="w-14 h-14 bg-[#2563EB]/10 text-[#2563EB] dark:text-blue-400 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                <MdQrCode size={28} />
               </div>
 
-              <h3 className="font-bold text-gray-800 text-lg">Pembayaran QRIS</h3>
-              <p className="text-xs text-gray-500">Silakan scan QR Code di bawah ini menggunakan aplikasi mobile banking atau e-wallet Anda.</p>
+              <h3 className="font-bold text-slate-900 dark:text-white text-xl">Pembayaran QRIS</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-6 leading-relaxed">
+                Silakan scan QR Code di bawah ini menggunakan aplikasi mobile banking atau e-wallet Anda.
+              </p>
 
-              <div className="p-3 bg-gray-50 rounded-xl border border-gray-200 inline-block">
+              <div className="p-3 bg-white rounded-2xl border border-slate-200 inline-block shadow-sm mb-5">
                 {selectedBookingForQris.qris_url ? (
                   <img
                     src={selectedBookingForQris.qris_url}
@@ -347,29 +409,29 @@ export const HistoryPage: React.FC = () => {
                     className="w-48 h-48 object-contain mx-auto rounded-lg"
                   />
                 ) : (
-                  <div className="w-48 h-48 flex items-center justify-center text-xs text-gray-400">
-                    QR belum tersedia. Hubungi Perental.
+                  <div className="w-48 h-48 flex items-center justify-center text-xs font-medium text-slate-400 bg-slate-50 rounded-lg">
+                    QR belum tersedia.<br/>Hubungi Perental.
                   </div>
                 )}
               </div>
 
-              <div>
-                <span className="text-xs text-gray-400 block">Total Tagihan</span>
-                <span className="text-lg font-bold text-blue-600">{formatPrice(selectedBookingForQris.total_price)}</span>
+              <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-3 mb-6 border border-slate-100 dark:border-slate-800">
+                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-0.5">Total Tagihan</span>
+                <span className="text-2xl font-black text-[#2563EB] dark:text-blue-400">{formatPrice(selectedBookingForQris.total_price)}</span>
               </div>
 
-              <div className="space-y-2 pt-2">
+              <div className="space-y-2.5">
                 <button
                   disabled={isCheckingPayment}
                   onClick={() => handleCheckQrisPayment(selectedBookingForQris.id)}
-                  className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="w-full py-3.5 bg-[#2563EB] hover:bg-blue-700 text-white rounded-xl text-sm font-bold transition-all shadow-md shadow-blue-500/20 flex items-center justify-center gap-2 disabled:opacity-60"
                 >
                   {isCheckingPayment && <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />}
                   Cek Status Pembayaran
                 </button>
                 <button
                   onClick={() => setSelectedBookingForQris(null)}
-                  className="w-full py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-semibold transition-all"
+                  className="w-full py-3.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-semibold transition-all"
                 >
                   Tutup
                 </button>

@@ -8,7 +8,9 @@ import {
   FiCreditCard, 
   FiFileText, 
   FiCheckCircle, 
-  FiAlertCircle 
+  FiAlertCircle,
+  FiInfo,
+  FiChevronRight
 } from "react-icons/fi";
 import { useAuth } from "../hooks/useAuth";
 import { AppLayout } from "../layouts/AppLayout";
@@ -126,8 +128,9 @@ export const CarBookingPage: React.FC = () => {
 
   if (authLoading || isLoadingCar) {
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center">
-        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"></div>
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center">
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#2563EB] mb-4"></div>
+        <p className="text-slate-500 dark:text-slate-400 text-sm">Memuat informasi kendaraan...</p>
       </div>
     );
   }
@@ -140,9 +143,13 @@ export const CarBookingPage: React.FC = () => {
   if (!car) {
     return (
       <AppLayout user={user} logout={logout}>
-        <div className="text-center py-24 bg-white rounded-2xl shadow-sm border border-gray-100 p-8 max-w-lg mx-auto">
-          <p className="text-red-500 font-semibold mb-4">Informasi kendaraan tidak ditemukan.</p>
-          <button onClick={() => navigate("/cars")} className="px-5 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-medium">
+        <div className="text-center py-20 bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 p-8 max-w-lg mx-auto mt-10">
+          <div className="w-16 h-16 bg-red-50 dark:bg-red-900/30 rounded-full flex items-center justify-center mx-auto mb-4 text-red-500">
+            <FiAlertCircle size={32} />
+          </div>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Oops, Terjadi Kesalahan</h2>
+          <p className="text-slate-500 dark:text-slate-400 mb-6">Informasi kendaraan tidak ditemukan atau gagal dimuat.</p>
+          <button onClick={() => navigate("/cars")} className="px-6 py-2.5 bg-[#2563EB] hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-all shadow-sm">
             Kembali ke Daftar Mobil
           </button>
         </div>
@@ -150,171 +157,225 @@ export const CarBookingPage: React.FC = () => {
     );
   }
 
+  // Helper class untuk input agar seragam
+  const inputClass = "w-full px-4 py-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-4 focus:ring-[#2563EB]/10 dark:focus:ring-blue-500/20 focus:border-[#2563EB] dark:focus:border-blue-500 text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 transition-all font-medium";
+  const labelClass = "block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5";
+
   return (
     <AppLayout user={user} logout={logout}>
-      <div className="max-w-3xl mx-auto space-y-6 pb-12">
+      <div className="max-w-5xl mx-auto space-y-6 pb-12">
         
-        {/* Header Kembali */}
-        <div className="flex items-center gap-4 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+        {/* ==================== HEADER & TOMBOL KEMBALI ==================== */}
+        <div className="flex flex-col items-start gap-4 mb-8">
           <button
             onClick={() => navigate(-1)}
-            className="p-2.5 bg-gray-50 hover:bg-gray-100 text-gray-600 rounded-xl border border-gray-200 transition-all"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-[#2563EB] dark:hover:text-blue-400 transition-colors group"
           >
-            <FiArrowLeft size={18} />
+            <div className="p-2 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm group-hover:bg-blue-50 dark:group-hover:bg-blue-900/30 transition-all">
+              <FiArrowLeft size={16} />
+            </div>
+            Kembali
           </button>
+          
           <div>
-            <h1 className="text-xl font-bold text-gray-800">Form Pemesanan Mobil</h1>
-            <p className="text-xs text-gray-500 mt-0.5">Lengkapi jadwal dan opsi tambahan sewa kendaraan Anda.</p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
+              Form Pemesanan Mobil
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              Lengkapi jadwal dan opsi tambahan sewa kendaraan Anda.
+            </p>
           </div>
         </div>
 
         {errorMessage && (
-          <div className="p-4 bg-red-50 border border-red-200 rounded-2xl flex items-center gap-3 text-red-700 text-sm">
+          <div className="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900/50 rounded-2xl flex items-center gap-3 text-red-700 dark:text-red-400 text-sm mb-6">
             <FiAlertCircle size={20} className="flex-shrink-0" />
             <span>{errorMessage}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmitBooking} className="space-y-6">
+        <form onSubmit={handleSubmitBooking} className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           
-          {/* Ringkasan Mobil */}
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4">
-            <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center flex-shrink-0">
-              <FiTruck size={28} />
-            </div>
-            <div>
-              <span className="text-[11px] font-bold text-blue-600 uppercase tracking-wider">{car.brand}</span>
-              <h3 className="font-bold text-gray-800 text-base">{car.name}</h3>
-              <p className="text-xs text-gray-500 mt-0.5">
-                Tarif: <strong className="text-blue-600">{formatPrice(carRatePerDay)}</strong> / hari
-                {driverRatePerDay > 0 && ` • Sopir: ${formatPrice(driverRatePerDay)} / hari`}
-              </p>
-            </div>
-          </div>
-
-          {/* Jadwal Sewa */}
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-4">
-            <h3 className="font-bold text-gray-800 text-sm flex items-center gap-2 pb-2 border-b border-gray-100">
-              <FiCalendar className="text-blue-600" /> Jadwal Sewa Kendaraan
-            </h3>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* ==================== KOLOM KIRI (FORM) ==================== */}
+          <div className="lg:col-span-2 space-y-6">
+            
+            {/* Ringkasan Mobil */}
+            <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 flex items-center gap-5">
+              <div className="w-16 h-16 bg-blue-50 dark:bg-blue-900/30 text-[#2563EB] dark:text-blue-400 rounded-2xl flex items-center justify-center flex-shrink-0">
+                <FiTruck size={32} />
+              </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Tanggal Mulai</label>
-                <input
-                  type="date"
-                  required
-                  min={new Date().toISOString().split("T")[0]}
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-gray-800"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Tanggal Selesai</label>
-                <input
-                  type="date"
-                  required
-                  min={startDate || new Date().toISOString().split("T")[0]}
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-gray-800"
-                />
+                <span className="text-[10px] font-bold text-[#2563EB] dark:text-blue-400 uppercase tracking-widest">{car.brand}</span>
+                <h3 className="font-bold text-slate-900 dark:text-white text-lg">{car.name}</h3>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                  Tarif: <strong className="text-[#2563EB] dark:text-blue-400">{formatPrice(carRatePerDay)}</strong> / hari
+                  {driverRatePerDay > 0 && ` • Sopir: ${formatPrice(driverRatePerDay)} / hari`}
+                </p>
               </div>
             </div>
 
-            {totalDays > 0 && (
-              <div className="p-3 bg-green-50 text-green-700 rounded-xl text-xs font-semibold text-center">
-                Total Durasi Sewa: {totalDays} Hari
+            {/* Jadwal Sewa */}
+            <div className="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 space-y-5">
+              <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800 text-[#2563EB] dark:text-blue-400 font-bold text-sm">
+                <FiCalendar size={18} /> Jadwal Sewa Kendaraan
               </div>
-            )}
-          </div>
 
-          {/* Opsi Tambahan & Pembayaran */}
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-4">
-            <h3 className="font-bold text-gray-800 text-sm flex items-center gap-2 pb-2 border-b border-gray-100">
-              <FiUserCheck className="text-orange-500" /> Opsi & Pembayaran
-            </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div>
+                  <label className={labelClass}>Tanggal Mulai</label>
+                  <input
+                    type="date"
+                    required
+                    min={new Date().toISOString().split("T")[0]}
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
 
-            {/* Toggle Driver */}
-            <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl border border-gray-200">
-              <div>
-                <p className="text-xs font-bold text-gray-800">Gunakan Jasa Sopir</p>
-                <p className="text-[11px] text-gray-500">Tambahan {formatPrice(driverRatePerDay)} / hari</p>
+                <div>
+                  <label className={labelClass}>Tanggal Selesai</label>
+                  <input
+                    type="date"
+                    required
+                    min={startDate || new Date().toISOString().split("T")[0]}
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
               </div>
-              <input
-                type="checkbox"
-                checked={withDriver}
-                onChange={(e) => setWithDriver(e.target.checked)}
-                className="w-5 h-5 text-blue-600 rounded focus:ring-blue-500 cursor-pointer"
-              />
-            </div>
 
-            {/* Metode Pembayaran */}
-            <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1">Metode Pembayaran</label>
-              <select
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value)}
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-gray-800"
-              >
-                <option value="cod">Bayar di Tempat (COD / Tunai)</option>
-                <option value="qris">QRIS (Online / Midtrans)</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Catatan */}
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-2">
-            <h3 className="font-bold text-gray-800 text-sm flex items-center gap-2 pb-2 border-b border-gray-100">
-              <FiFileText className="text-teal-600" /> Catatan Tambahan (Opsional)
-            </h3>
-            <textarea
-              rows={3}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Contoh: Tolong siapkan mobil bersih jam 8 pagi..."
-              className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-gray-800"
-            />
-          </div>
-
-          {/* Ringkasan Biaya & Tombol Submit */}
-          {totalDays > 0 && (
-            <div className="bg-blue-50/60 p-6 rounded-2xl border border-blue-100 space-y-3">
-              <div className="flex justify-between text-xs text-gray-600">
-                <span>Sewa Mobil ({totalDays} hari):</span>
-                <span>{formatPrice(totalDays * carRatePerDay)}</span>
-              </div>
-              {withDriver && (
-                <div className="flex justify-between text-xs text-gray-600">
-                  <span>Jasa Sopir ({totalDays} hari):</span>
-                  <span>{formatPrice(totalDays * driverRatePerDay)}</span>
+              {totalDays > 0 && (
+                <div className="p-3.5 bg-green-50 dark:bg-green-900/20 border border-green-100 dark:border-green-900/50 text-green-700 dark:text-green-400 rounded-xl text-xs font-bold text-center flex items-center justify-center gap-2">
+                  <FiInfo size={16} /> Total Durasi Sewa: {totalDays} Hari
                 </div>
               )}
-              <div className="pt-2 border-t border-blue-200 flex justify-between items-center font-bold text-gray-800">
-                <span>Total Biaya:</span>
-                <span className="text-lg text-blue-600">{formatPrice(totalPrice)}</span>
+            </div>
+
+            {/* Opsi Tambahan & Pembayaran */}
+            <div className="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 space-y-5">
+              <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800 text-[#F97316] font-bold text-sm">
+                <FiUserCheck size={18} /> Opsi & Pembayaran
+              </div>
+
+              {/* Toggle Driver */}
+              {driverRatePerDay > 0 && (
+                <label className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                  <div>
+                    <p className="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-2">
+                      <FiUserCheck className="text-[#F97316]" /> Gunakan Jasa Sopir
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Tambahan biaya {formatPrice(driverRatePerDay)} / hari
+                    </p>
+                  </div>
+                  <div className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={withDriver}
+                      onChange={(e) => setWithDriver(e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-[#2563EB]"></div>
+                  </div>
+                </label>
+              )}
+
+              {/* Metode Pembayaran */}
+              <div>
+                <label className={labelClass}>Metode Pembayaran</label>
+                <div className="relative">
+                  <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 dark:text-slate-500">
+                    <FiCreditCard size={16} />
+                  </span>
+                  <select
+                    value={paymentMethod}
+                    onChange={(e) => setPaymentMethod(e.target.value)}
+                    className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-4 focus:ring-[#2563EB]/10 dark:focus:ring-blue-500/20 focus:border-[#2563EB] dark:focus:border-blue-500 text-slate-800 dark:text-slate-100 transition-all font-medium appearance-none"
+                  >
+                    <option value="cod">Bayar di Tempat (COD / Tunai)</option>
+                    <option value="qris">QRIS (Online / Midtrans)</option>
+                  </select>
+                  <span className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-slate-400">
+                    <FiChevronRight size={16} className="rotate-90" />
+                  </span>
+                </div>
               </div>
             </div>
-          )}
 
-          <div className="flex items-center gap-3 pt-2">
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              className="px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-sm font-semibold transition-all"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting || totalDays <= 0}
-              className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-sm transition-all disabled:opacity-50 flex items-center justify-center gap-2"
-            >
-              {isSubmitting && <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />}
-              <FiCheckCircle size={16} /> Konfirmasi & Buat Pesanan
-            </button>
+            {/* Catatan */}
+            <div className="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 space-y-4">
+              <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800 text-teal-600 dark:text-teal-400 font-bold text-sm">
+                <FiFileText size={18} /> Catatan Tambahan (Opsional)
+              </div>
+              <textarea
+                rows={4}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Contoh: Tolong siapkan mobil bersih jam 8 pagi..."
+                className="w-full p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-4 focus:ring-[#2563EB]/10 dark:focus:ring-blue-500/20 focus:border-[#2563EB] dark:focus:border-blue-500 text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 transition-all resize-none font-medium"
+              />
+            </div>
+          </div>
+
+          {/* ==================== KOLOM KANAN (STICKY SUMMARY) ==================== */}
+          <div className="lg:col-span-1">
+            <div className="sticky top-24 bg-[#2563EB] p-6 sm:p-8 rounded-3xl shadow-lg shadow-blue-500/20 text-white space-y-6">
+              <div>
+                <h3 className="text-sm font-bold uppercase tracking-wider text-blue-200 mb-1">Ringkasan Biaya</h3>
+                <p className="text-3xl font-black">{formatPrice(totalPrice)}</p>
+              </div>
+
+              {totalDays > 0 ? (
+                <div className="space-y-3 pt-4 border-t border-blue-400/50 text-sm">
+                  <div className="flex justify-between text-blue-100">
+                    <span>Sewa Mobil ({totalDays} hari)</span>
+                    <span className="font-semibold">{formatPrice(totalDays * carRatePerDay)}</span>
+                  </div>
+                  {withDriver && (
+                    <div className="flex justify-between text-blue-100">
+                      <span>Jasa Sopir ({totalDays} hari)</span>
+                      <span className="font-semibold">{formatPrice(totalDays * driverRatePerDay)}</span>
+                    </div>
+                  )}
+                  <div className="pt-3 border-t border-blue-400/50 flex justify-between font-bold text-white text-base">
+                    <span>Total Biaya</span>
+                    <span>{formatPrice(totalPrice)}</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="pt-4 border-t border-blue-400/50 text-blue-200 text-sm italic">
+                  Pilih tanggal sewa untuk melihat total biaya.
+                </div>
+              )}
+
+              <div className="pt-4">
+                <button
+                  type="submit"
+                  disabled={isSubmitting || totalDays <= 0}
+                  className="w-full py-4 bg-white text-[#2563EB] hover:bg-slate-50 rounded-xl text-sm font-bold shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                >
+                  {isSubmitting ? (
+                    <div className="w-5 h-5 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <FiCheckCircle size={18} />
+                  )}
+                  Konfirmasi & Buat Pesanan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate(-1)}
+                  className="w-full py-3.5 mt-3 bg-transparent text-blue-100 hover:text-white border border-blue-400/50 hover:border-white rounded-xl text-sm font-semibold transition-all"
+                >
+                  Batal
+                </button>
+              </div>
+
+              <p className="text-center text-[11px] text-blue-200 leading-relaxed pt-2">
+                Pastikan data dan tanggal sudah benar sebelum melanjutkan.
+              </p>
+            </div>
           </div>
 
         </form>

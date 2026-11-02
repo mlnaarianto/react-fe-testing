@@ -8,7 +8,11 @@ import {
   FiUser, 
   FiShoppingBag, 
   FiMessageSquare, 
-  FiNavigation 
+  FiNavigation,
+  FiCheckCircle,
+  FiXCircle,
+  FiInfo,
+  FiArrowLeft
 } from "react-icons/fi";
 import { useAuth } from "../hooks/useAuth";
 import { AppLayout } from "../layouts/AppLayout";
@@ -46,21 +50,6 @@ export const DriverBookingsPage: React.FC = () => {
     }
   }, [authLoading, user]);
 
-  // Navigasi ke Halaman Chat Driver <-> Perental (Pemilik Rental).
-  //
-  // 🔴 FIX (menyamakan pola dengan _openChatWithRentalOwner di Flutter):
-  // - SEBELUMNYA hanya `ownerId` yang di-guard, `currentUserId` (dari
-  //   `user?.id`) tidak pernah dicek sama sekali sebelum dipakai membangun
-  //   uniqueChatId. Kalau fungsi ini sempat dipanggil sebelum data user
-  //   selesai dimuat, chatId bisa berakhir kosong di ujung
-  //   ("room_rental_{ownerId}_driver_") -- bug yang sama yang sudah pernah
-  //   diperbaiki di sisi Flutter. Sekarang currentUserId di-guard eksplisit
-  //   di awal, sama seperti Flutter (`_currentUserId == null || isEmpty`).
-  // - SEBELUMNYA juga TIDAK menyertakan parameter `receiver_id` di query
-  //   string navigasi, padahal ChatPage.tsx mewajibkan receiver_id ada
-  //   (lihat guard "Chat tidak bisa dibuka" di halaman chat). Tanpa
-  //   parameter ini, tombol "Chat Perental" SELALU berakhir di halaman
-  //   error tersebut.
   const handleOpenChatWithRentalOwner = (rentalOwner: any) => {
     if (!rentalOwner) {
       alert("Informasi perental tidak tersedia.");
@@ -82,10 +71,6 @@ export const DriverBookingsPage: React.FC = () => {
     const ownerAvatar = rentalOwner.avatar ? String(rentalOwner.avatar) : "";
     const currentUserId = String(user.id);
 
-    // Format unik room chat antara perental dan driver -- HARUS sama persis
-    // dengan sisi Perental (RentalsBookingPage.handleOpenChatWithDriver):
-    // room_rental_{perentalId}_driver_{driverId}. Di sini ownerId berperan
-    // sebagai perentalId, currentUserId sebagai driverId.
     const uniqueChatId = `room_rental_${ownerId}_driver_${currentUserId}`;
 
     const params = new URLSearchParams({
@@ -107,18 +92,34 @@ export const DriverBookingsPage: React.FC = () => {
     switch (status) {
       case "confirmed":
       case "active":
-        return <span className="px-3 py-1 bg-blue-50 text-blue-600 rounded-full text-xs font-bold uppercase">Berlangsung</span>;
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-lg text-xs font-bold uppercase tracking-wider border border-blue-100 dark:border-blue-800/50">
+            <FiClock size={12} /> Berlangsung
+          </span>
+        );
       case "completed":
-        return <span className="px-3 py-1 bg-green-50 text-green-600 rounded-full text-xs font-bold uppercase">Selesai</span>;
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400 rounded-lg text-xs font-bold uppercase tracking-wider border border-green-100 dark:border-green-800/50">
+            <FiCheckCircle size={12} /> Selesai
+          </span>
+        );
       case "cancelled":
-        return <span className="px-3 py-1 bg-red-50 text-red-600 rounded-full text-xs font-bold uppercase">Dibatalkan</span>;
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-lg text-xs font-bold uppercase tracking-wider border border-red-100 dark:border-red-800/50">
+            <FiXCircle size={12} /> Dibatalkan
+          </span>
+        );
       default:
-        return <span className="px-3 py-1 bg-orange-50 text-orange-600 rounded-full text-xs font-bold uppercase">Menunggu</span>;
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-orange-50 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 rounded-lg text-xs font-bold uppercase tracking-wider border border-orange-100 dark:border-orange-800/50">
+            <FiInfo size={12} /> Menunggu
+          </span>
+        );
     }
   };
 
   if (authLoading) {
-    return <div className="min-h-screen bg-white" />;
+    return <div className="min-h-screen bg-slate-50 dark:bg-slate-950" />;
   }
 
   if (!user) {
@@ -130,38 +131,76 @@ export const DriverBookingsPage: React.FC = () => {
     <AppLayout user={user} logout={logout}>
       <div className="max-w-5xl mx-auto space-y-6 pb-12">
         
-        {/* Header Halaman */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-          <h1 className="text-2xl font-bold text-gray-800">Tugas Penugasan</h1>
-          <p className="text-sm text-gray-500 mt-1">Lihat jadwal dan tugas antar-jemput kendaraan rental Anda.</p>
+        {/* ==================== HEADER ==================== */}
+        <div className="flex flex-col gap-6 mb-8">
+          {/* Tombol Kembali */}
+          <button
+            onClick={() => navigate(-1)}
+            className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-[#2563EB] dark:hover:text-blue-400 transition-colors group self-start"
+          >
+            <div className="p-2 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm group-hover:bg-blue-50 dark:group-hover:bg-blue-900/30 transition-all">
+              <FiArrowLeft size={16} />
+            </div>
+            Kembali
+          </button>
+
+          {/* Title */}
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
+              Tugas Penugasan
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              Lihat jadwal dan tugas antar-jemput kendaraan rental Anda.
+            </p>
+          </div>
         </div>
 
-        {/* Konten Utama */}
+        {/* ==================== KONTEN UTAMA ==================== */}
         {isLoading ? (
-          <div className="flex justify-center items-center py-24 bg-white rounded-2xl border border-gray-100 shadow-sm">
-            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"></div>
+          /* Skeleton Loading */
+          <div className="space-y-4">
+            {[1, 2].map((i) => (
+              <div key={i} className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 animate-pulse">
+                <div className="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-4 mb-4">
+                  <div className="space-y-2">
+                    <div className="h-5 w-40 bg-slate-100 dark:bg-slate-800 rounded" />
+                    <div className="h-3 w-24 bg-slate-100 dark:bg-slate-800 rounded" />
+                  </div>
+                  <div className="h-6 w-24 bg-slate-100 dark:bg-slate-800 rounded-lg" />
+                </div>
+                <div className="space-y-3">
+                  <div className="h-4 w-full bg-slate-100 dark:bg-slate-800 rounded" />
+                  <div className="h-4 w-full bg-slate-100 dark:bg-slate-800 rounded" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : errorMessage ? (
-          <div className="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-gray-100 shadow-sm text-center px-4">
-            <div className="p-4 bg-red-50 text-red-600 rounded-full mb-3">
+          <div className="flex flex-col items-center justify-center py-20 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 text-center px-4">
+            <div className="p-4 bg-red-50 dark:bg-red-900/30 text-red-500 rounded-full mb-4">
               <FiAlertCircle className="w-8 h-8" />
             </div>
-            <p className="text-gray-700 font-medium mb-4">{errorMessage}</p>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Gagal Memuat Data</h3>
+            <p className="text-slate-500 dark:text-slate-400 mb-6">{errorMessage}</p>
             <button
               onClick={fetchDriverBookings}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition-all"
+              className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#2563EB] text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition-all shadow-sm"
             >
               <FiRefreshCw className="w-4 h-4" /> Coba Lagi
             </button>
           </div>
         ) : assignedBookings.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-24 bg-white rounded-2xl border border-gray-100 shadow-sm text-center px-4">
-            <FiNavigation size={40} className="text-gray-300 mb-3" />
-            <p className="text-gray-600 font-semibold text-lg">Belum ada penugasan rental.</p>
-            <p className="text-gray-400 text-sm mt-1 max-w-xs">Perental yang terhubung akan muncul di sini setelah kamu ditugaskan pada sebuah booking.</p>
+          <div className="flex flex-col items-center justify-center py-24 bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-200 dark:border-slate-800 text-center px-4">
+            <div className="w-20 h-20 bg-slate-50 dark:bg-slate-800 rounded-full flex items-center justify-center text-slate-300 dark:text-slate-600 mb-4">
+              <FiNavigation size={40} />
+            </div>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">Belum Ada Penugasan</h3>
+            <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+              Perental yang terhubung akan muncul di sini setelah kamu ditugaskan pada sebuah booking.
+            </p>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-5">
             {assignedBookings.map((booking) => {
               const car = booking.car || {};
               const renter = booking.user || {};
@@ -172,46 +211,63 @@ export const DriverBookingsPage: React.FC = () => {
               const endDateFormatted = formatDate(booking.end_date);
 
               return (
-                <div key={booking.id} className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm space-y-4">
+                <div key={booking.id} className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm hover:shadow-md transition-shadow">
                   
-                  {/* Header Card */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-gray-100">
+                  {/* HEADER CARD */}
+                  <div className="p-5 sm:p-6 bg-slate-50/50 dark:bg-slate-800/20 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <h3 className="font-bold text-gray-800 text-lg">{car.name || "Mobil Rental"}</h3>
-                      <p className="text-xs text-gray-400">ID Booking: #{booking.id}</p>
+                      <h3 className="font-bold text-slate-900 dark:text-white text-lg sm:text-xl">{car.name || "Mobil Rental"}</h3>
+                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">ID Booking: #{booking.id}</p>
                     </div>
                     <div>{getStatusBadge(status)}</div>
                   </div>
 
-                  {/* Informasi Detail Penugasan */}
-                  <div className="space-y-2.5 text-xs text-gray-600">
-                    <div className="flex items-center gap-2">
-                      <FiUser className="text-gray-400" />
-                      <span>Penyewa Mobil: <strong className="text-gray-800">{renter.name || "-"}</strong></span>
+                  {/* INFORMASI DETAIL */}
+                  <div className="p-5 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-4">
+                      <div className="flex items-start gap-3">
+                        <div className="p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 rounded-lg shrink-0">
+                          <FiUser size={16} />
+                        </div>
+                        <div>
+                          <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">Penyewa Mobil</p>
+                          <p className="text-sm font-bold text-slate-800 dark:text-slate-200">{renter.name || "-"}</p>
+                        </div>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <FiCalendar className="text-gray-400" />
-                      <span>Jadwal: <strong>{startDateFormatted}</strong> s/d <strong>{endDateFormatted}</strong></span>
+
+                    <div className="space-y-4">
+                      <div className="flex items-start gap-3">
+                        <div className="p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 rounded-lg shrink-0">
+                          <FiCalendar size={16} />
+                        </div>
+                        <div>
+                          <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">Jadwal Penugasan</p>
+                          <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                            {startDateFormatted} <span className="text-slate-400 mx-1">s/d</span> {endDateFormatted}
+                          </p>
+                        </div>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Info Perental & Tombol Chat */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-gray-50 p-4 rounded-xl gap-4">
+                  {/* INFO PERENTAL & AKSI */}
+                  <div className="px-5 sm:px-6 py-4 bg-slate-50 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
+                      <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-[#2563EB] dark:text-blue-400 flex items-center justify-center shrink-0">
                         <FiShoppingBag size={18} />
                       </div>
                       <div>
-                        <span className="text-[11px] text-gray-400 block">Pengelola / Perental</span>
-                        <span className="text-xs font-bold text-gray-800">{rentalOwner.name || "Admin Rental"}</span>
+                        <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-0.5">Pengelola / Perental</p>
+                        <p className="text-sm font-bold text-slate-900 dark:text-white">{rentalOwner.name || "Admin Rental"}</p>
                       </div>
                     </div>
 
                     <button
                       onClick={() => handleOpenChatWithRentalOwner(rentalOwner)}
-                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-semibold shadow-sm transition-all"
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-teal-50 dark:bg-teal-900/20 text-teal-600 dark:text-teal-400 border border-teal-200 dark:border-teal-800/50 hover:bg-teal-100 dark:hover:bg-teal-900/40 rounded-xl text-xs font-bold transition-all cursor-pointer w-full sm:w-auto"
                     >
-                      <FiMessageSquare size={14} /> Chat Perental
+                      <FiMessageSquare size={16} /> Chat Perental
                     </button>
                   </div>
 

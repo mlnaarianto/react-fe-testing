@@ -11,7 +11,8 @@ import {
   FiCheckCircle,
   FiXCircle,
   FiEdit2,
-  FiTrash2
+  FiTrash2,
+  FiArrowRight
 } from "react-icons/fi";
 import { useAuth } from "../hooks/useAuth";
 import { AppLayout } from "../layouts/AppLayout";
@@ -97,7 +98,7 @@ export const CarPage: React.FC = () => {
   };
 
   if (authLoading) {
-    return <div className="min-h-screen bg-white" />;
+    return <div className="min-h-screen bg-slate-50 dark:bg-slate-950" />;
   }
 
   if (!user) {
@@ -139,18 +140,22 @@ export const CarPage: React.FC = () => {
 
   return (
     <AppLayout user={user} logout={logout} onSearchChange={handleSearchFilter}>
-      <div className="space-y-6 max-w-7xl mx-auto">
+      <div className="max-w-7xl mx-auto">
         
-        {/* Header Halaman */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+        {/* ==================== 1. HEADER HALAMAN ==================== */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
-            <h1 className="text-2xl font-bold text-gray-800">Daftar Mobil Rental</h1>
-            <p className="text-sm text-gray-500 mt-1">Kelola armada kendaraan, status, dan harga sewa secara terpusat.</p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
+              Daftar Mobil Rental
+            </h1>
+            <p className="text-slate-500 dark:text-slate-400 mt-1 text-sm sm:text-base">
+              Kelola armada kendaraan, status, dan harga sewa secara terpusat.
+            </p>
           </div>
           {canManageCars && (
             <Link
               to="/car-add"
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-sm transition-all"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#2563EB] hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-sm shadow-blue-500/20 transition-all self-start sm:self-auto"
             >
               <FiPlus className="w-5 h-5" />
               Tambah Mobil
@@ -158,70 +163,111 @@ export const CarPage: React.FC = () => {
           )}
         </div>
 
-        {/* Filter & Status Bar */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
-          <div className="text-sm font-medium text-gray-600">
+        {/* ==================== 2. FILTER & STATUS BAR ==================== */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+          <div className="text-sm font-medium text-slate-600 dark:text-slate-300">
             {searchQuery ? (
-              <span className="italic text-blue-600 font-semibold">Hasil pencarian: "{searchQuery}"</span>
+              <span className="text-[#2563EB] dark:text-blue-400 font-semibold">
+                Hasil pencarian: "{searchQuery}"
+              </span>
             ) : (
-              <span className="text-gray-400">Total armada: {filteredCars.length} Unit</span>
+              <span>Total armada: {filteredCars.length} Unit</span>
             )}
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto pb-2 sm:pb-0">
+          {/* Pill Filters */}
+          <div className="flex items-center gap-2 w-full lg:w-auto overflow-x-auto pb-2 lg:pb-0 scrollbar-hide">
             <button
               onClick={() => setStatusFilter('all')}
-              className={`px-4 py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap ${statusFilter === 'all' ? 'bg-blue-600 text-white shadow-sm' : 'bg-gray-50 text-gray-600 hover:bg-gray-100 border border-gray-200'}`}
+              className={`px-4 py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap border ${
+                statusFilter === 'all' 
+                  ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-sm shadow-blue-500/20' 
+                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
             >
               Semua Status
             </button>
             <button
               onClick={() => setStatusFilter('tersedia')}
-              className={`px-4 py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap ${statusFilter === 'tersedia' ? 'bg-green-600 text-white shadow-sm' : 'bg-green-50 text-green-700 hover:bg-green-100 border border-green-200'}`}
+              className={`px-4 py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap border ${
+                statusFilter === 'tersedia' 
+                  ? 'bg-green-600 text-white border-green-600 shadow-sm shadow-green-500/20' 
+                  : 'bg-white dark:bg-slate-900 text-green-700 dark:text-green-400 border-slate-200 dark:border-slate-700 hover:bg-green-50 dark:hover:bg-slate-800'
+              }`}
             >
               Tersedia
             </button>
             <button
               onClick={() => setStatusFilter('disewa')}
-              className={`px-4 py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap ${statusFilter === 'disewa' ? 'bg-orange-500 text-white shadow-sm' : 'bg-orange-50 text-orange-700 hover:bg-orange-100 border border-orange-200'}`}
+              className={`px-4 py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap border ${
+                statusFilter === 'disewa' 
+                  ? 'bg-orange-500 text-white border-orange-500 shadow-sm shadow-orange-500/20' 
+                  : 'bg-white dark:bg-slate-900 text-orange-700 dark:text-orange-400 border-slate-200 dark:border-slate-700 hover:bg-orange-50 dark:hover:bg-slate-800'
+              }`}
             >
               Disewa
             </button>
             <button
               onClick={() => setStatusFilter('perbaikan')}
-              className={`px-4 py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap ${statusFilter === 'perbaikan' ? 'bg-red-600 text-white shadow-sm' : 'bg-red-50 text-red-700 hover:bg-red-100 border border-red-200'}`}
+              className={`px-4 py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap border ${
+                statusFilter === 'perbaikan' 
+                  ? 'bg-red-600 text-white border-red-600 shadow-sm shadow-red-500/20' 
+                  : 'bg-white dark:bg-slate-900 text-red-700 dark:text-red-400 border-slate-200 dark:border-slate-700 hover:bg-red-50 dark:hover:bg-slate-800'
+              }`}
             >
               Perbaikan
             </button>
           </div>
         </div>
 
-        {/* Konten Utama: Loading / Error / Empty / Grid Cards */}
+        {/* ==================== 3. KONTEN UTAMA ==================== */}
         {isLoading ? (
-          <div className="flex justify-center items-center py-24 bg-white rounded-2xl border border-gray-100 shadow-sm">
-            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"></div>
+          /* Skeleton Loading */
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 overflow-hidden animate-pulse">
+                <div className="aspect-[16/10] bg-slate-100 dark:bg-slate-800" />
+                <div className="p-5 space-y-3">
+                  <div className="h-3 w-1/4 rounded bg-slate-100 dark:bg-slate-800" />
+                  <div className="h-5 w-2/3 rounded bg-slate-100 dark:bg-slate-800" />
+                  <div className="h-4 w-1/2 rounded bg-slate-100 dark:bg-slate-800" />
+                  <div className="h-8 w-full rounded bg-slate-100 dark:bg-slate-800 mt-4" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : errorMessage ? (
-          <div className="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-gray-100 shadow-sm text-center px-4">
-            <div className="p-4 bg-red-50 text-red-600 rounded-full mb-3">
+          /* Error State */
+          <div className="flex flex-col items-center justify-center py-20 bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-red-900/50 shadow-sm text-center px-4">
+            <div className="p-4 bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-full mb-4">
               <FiAlertCircle className="w-8 h-8" />
             </div>
-            <p className="text-gray-700 font-medium mb-4">{errorMessage}</p>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Gagal Memuat Data</h3>
+            <p className="text-slate-500 dark:text-slate-400 max-w-md mb-6">{errorMessage}</p>
             <button
               onClick={fetchCars}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition-all"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#2563EB] hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-all shadow-sm shadow-blue-500/20"
             >
               <FiRefreshCw className="w-4 h-4" /> Coba Lagi
             </button>
           </div>
         ) : filteredCars.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-24 bg-white rounded-2xl border border-gray-100 shadow-sm text-center px-4">
-            <FiSearch size={40} className="text-gray-300 mb-3" />
-            <p className="text-gray-600 font-semibold text-lg">Belum ada data mobil yang ditemukan.</p>
-            <p className="text-gray-400 text-sm mt-1">Coba sesuaikan kata kunci pencarian atau filter status Anda.</p>
+          /* Empty State */
+          <div className="flex flex-col items-center justify-center py-20 bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-center px-4">
+            <div className="w-16 h-16 rounded-full bg-slate-50 dark:bg-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-500 mb-4">
+              <FiSearch size={28} />
+            </div>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1">
+              Tidak Ada Mobil
+            </h3>
+            <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm">
+              {searchQuery || statusFilter !== 'all' 
+                ? "Tidak ada mobil yang cocok dengan kriteria pencarian atau filter status Anda." 
+                : "Belum ada data mobil yang tersedia saat ini."}
+            </p>
           </div>
         ) : (
-          /* Grid Card Estetis */
+          /* Grid Card Modern */
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredCars.map((car) => {
               const hasImage = car.image && car.image.toString().trim() !== '';
@@ -240,103 +286,108 @@ export const CarPage: React.FC = () => {
 
               // Tentukan warna (Oren jika milik sendiri, Biru jika milik orang lain)
               const ownerColorStyle = isOwnerCar ? accentColor : primaryColor;
+              const ownerChipClass = isOwnerCar
+                ? "bg-orange-50 dark:bg-orange-950/40 border-orange-200/60 dark:border-orange-900/50"
+                : "bg-blue-50 dark:bg-blue-950/40 border-blue-200/60 dark:border-blue-900/50";
 
               return (
                 <div
                   key={car.id}
                   onClick={() => navigate(`/cars/${car.id}`)}
-                  className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden hover:shadow-md hover:border-blue-200 transition-all flex flex-col justify-between group cursor-pointer"
+                  className="group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden hover:shadow-lg dark:hover:shadow-slate-800/50 hover:border-[#2563EB]/30 dark:hover:border-blue-500/30 transition-all duration-300 flex flex-col cursor-pointer"
                 >
-                  <div>
+                  <div className="flex flex-col h-full">
                     {/* Foto Mobil & Badge Status */}
-                    <div className="h-48 bg-gray-100 relative overflow-hidden">
+                    <div className="relative aspect-[16/10] bg-slate-100 dark:bg-slate-800 overflow-hidden">
                       {hasImage ? (
                         <img
                           src={getStorageUrl(car.image)}
                           alt={car.name}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-gray-400">
-                          <FiTruck size={40} />
+                        <div className="w-full h-full flex items-center justify-center text-slate-300 dark:text-slate-600">
+                          <FiTruck size={42} />
                         </div>
                       )}
                       
-                      <span className={`absolute top-3 right-3 inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-bold uppercase shadow-sm backdrop-blur-md ${
-                        car.status === 'tersedia' ? 'bg-green-100/90 text-green-700' : 
-                        car.status === 'disewa' ? 'bg-orange-100/90 text-orange-700' : 'bg-red-100/90 text-red-700'
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+
+                      <span className={`absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider backdrop-blur-md shadow-sm ${
+                        car.status === 'tersedia' ? 'bg-green-500/90 text-white' : 
+                        car.status === 'disewa' ? 'bg-orange-500/90 text-white' : 'bg-red-500/90 text-white'
                       }`}>
-                        {car.status === 'tersedia' ? <FiCheckCircle size={10} /> : <FiXCircle size={10} />}
+                        {car.status === 'tersedia' ? <FiCheckCircle size={12} /> : <FiXCircle size={12} />}
                         {car.status}
                       </span>
                     </div>
 
                     {/* Informasi Singkat Mobil */}
-                    <div className="p-5">
-                      <span className="text-[11px] font-bold text-blue-600 uppercase tracking-wider block">
+                    <div className="p-5 flex flex-col flex-1">
+                      <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-1">
                         {car.brand || '-'}
-                      </span>
-                      <h3 className="font-bold text-gray-800 text-base mt-1 group-hover:text-blue-600 transition-colors line-clamp-1">
+                      </p>
+                      <h3 className="font-bold text-slate-900 dark:text-white text-lg truncate group-hover:text-[#2563EB] dark:group-hover:text-blue-400 transition-colors">
                         {car.name || 'Tanpa Nama'}
                       </h3>
-                      <p className="text-xs text-gray-400 mt-0.5">
-                        Plat: <span className="font-medium text-gray-600">{car.plate_number || '-'}</span>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        Plat: <span className="font-medium">{car.plate_number || '-'}</span>
                       </p>
 
-                      <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-gray-100 text-xs text-gray-500">
-                        <div className="flex items-center gap-1.5">
-                          <FiUsers className="text-gray-400" />
-                          <span>{car.seats || '-'} Kursi</span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <FiCalendar className="text-gray-400" />
-                          <span>Tahun {car.year || '-'}</span>
-                        </div>
+                      <div className="flex items-center gap-4 text-xs font-medium text-slate-500 dark:text-slate-400 mt-3 mb-4">
+                        <span className="inline-flex items-center gap-1.5">
+                          <FiUsers className="w-4 h-4" /> {car.seats || '-'} Kursi
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <FiCalendar className="w-4 h-4" /> {car.year || '-'}
+                        </span>
                       </div>
 
-                      {/* Label Nama Pemilik dengan Warna Dinamis */}
-                      <div className="flex items-center gap-1.5 mt-2.5">
+                      {/* Label Nama Pemilik */}
+                      <div className={`mt-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border self-start max-w-full ${ownerChipClass}`}>
                         <span className="text-xs" style={{ color: ownerColorStyle }}>👤</span>
                         <span className="text-xs font-semibold truncate" style={{ color: ownerColorStyle }}>
                           {isOwnerCar ? `Milik Anda (${ownerName})` : `Milik ${ownerName}`}
                         </span>
                       </div>
-
-                    </div>
-                  </div>
-
-                  {/* Harga & Tombol Aksi di Bawah */}
-                  <div className="p-5 pt-0 flex items-center justify-between border-t border-gray-50 mt-2 bg-gray-50/50 py-3">
-                    <div>
-                      <span className="text-xs text-gray-400 block">Tarif Sewa</span>
-                      <span className="text-sm font-bold text-blue-600">
-                        {formatPrice(car.price_per_day)} <span className="text-[11px] text-gray-400 font-normal">/ hari</span>
-                      </span>
                     </div>
 
-                    {/* Tombol Manajemen (Hanya tampil jika user adalah pemilik mobil / Super Admin) */}
-                    {canEditThisCar ? (
-                      <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          onClick={(e) => handleOpenEdit(car, e)}
-                          className="p-2 bg-white hover:bg-blue-50 text-gray-600 hover:text-blue-600 rounded-xl border border-gray-200 transition-all shadow-sm"
-                          title="Edit Mobil"
-                        >
-                          <FiEdit2 size={14} />
-                        </button>
-                        <button
-                          onClick={(e) => handleDeleteCar(car.id, car.name || 'mobil ini', e)}
-                          className="p-2 bg-white hover:bg-red-50 text-gray-600 hover:text-red-600 rounded-xl border border-gray-200 transition-all shadow-sm"
-                          title="Hapus Mobil"
-                        >
-                          <FiTrash2 size={14} />
-                        </button>
+                    {/* Harga & Tombol Aksi */}
+                    <div className="px-5 py-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between bg-slate-50/50 dark:bg-slate-900/50">
+                      <div>
+                        <p className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide">
+                          Tarif Sewa
+                        </p>
+                        <p className="text-[#2563EB] dark:text-blue-400 font-bold text-base mt-0.5">
+                          {formatPrice(car.price_per_day)}
+                          <span className="text-xs text-slate-400 dark:text-slate-500 font-normal ml-1">/ hari</span>
+                        </p>
                       </div>
-                    ) : (
-                      <span className="px-3 py-1 bg-blue-600 text-white rounded-xl text-xs font-semibold shadow-sm group-hover:bg-blue-700 transition-all">
-                        Detail
-                      </span>
-                    )}
+
+                      {/* Tombol Manajemen (Hanya tampil jika user adalah pemilik mobil / Super Admin) */}
+                      {canEditThisCar ? (
+                        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            onClick={(e) => handleOpenEdit(car, e)}
+                            className="p-2 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-900/30 text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg border border-slate-200 dark:border-slate-700 transition-all shadow-sm"
+                            title="Edit Mobil"
+                          >
+                            <FiEdit2 size={14} />
+                          </button>
+                          <button
+                            onClick={(e) => handleDeleteCar(car.id, car.name || 'mobil ini', e)}
+                            className="p-2 bg-white dark:bg-slate-800 hover:bg-red-50 dark:hover:bg-red-900/30 text-slate-600 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg border border-slate-200 dark:border-slate-700 transition-all shadow-sm"
+                            title="Hapus Mobil"
+                          >
+                            <FiTrash2 size={14} />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="shrink-0 w-9 h-9 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center group-hover:bg-[#2563EB] group-hover:border-[#2563EB] group-hover:text-white transition-all shadow-sm">
+                          <FiArrowRight className="w-4 h-4" />
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               );

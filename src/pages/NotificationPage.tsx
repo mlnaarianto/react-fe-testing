@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { 
   FiBell, 
   FiAlertCircle, 
@@ -10,24 +11,26 @@ import {
   FiClock, 
   FiBellOff,
   FiTrash2,
-  FiTrash
+  FiTrash,
+  FiArrowLeft
 } from "react-icons/fi";
 import { useAuth } from "../hooks/useAuth";
 import { AppLayout } from "../layouts/AppLayout";
 import api from "../lib/axios";
-import echo from "../lib/echo"; // 🟢 TAMBAHAN: koneksi real-time Reverb
+import echo from "../lib/echo";
 
 export const NotificationPage: React.FC = () => {
   const { user, loading: authLoading, logout } = useAuth();
+  const navigate = useNavigate(); // 🟢 Tambahan untuk tombol kembali
 
   const [notifications, setNotifications] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // 🟢 TAMBAHAN: state untuk modal konfirmasi "Hapus Semua"
+  // State untuk modal konfirmasi "Hapus Semua"
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
-  // 🟢 TAMBAHAN: id notifikasi yang sedang dalam proses hapus (biar bisa dikasih spinner kecil)
+  // State id notifikasi yang sedang dalam proses hapus
   const [deletingIds, setDeletingIds] = useState<Set<number | string>>(new Set());
 
   // Ambil data notifikasi dari API backend
@@ -58,24 +61,20 @@ export const NotificationPage: React.FC = () => {
     }
   };
 
-  // 🟢 TAMBAHAN: Hapus satu notifikasi (optimistic update, rollback kalau gagal)
+  // Hapus satu notifikasi (optimistic update, rollback kalau gagal)
   const deleteSingleNotification = async (notifId: number | string) => {
     const targetIndex = notifications.findIndex((n) => n.id === notifId);
     if (targetIndex === -1) return;
 
     const deletedNotif = notifications[targetIndex];
 
-    // Tandai sedang dihapus (untuk spinner kecil di ikon trash)
     setDeletingIds((prev) => new Set(prev).add(notifId));
-
-    // 1. Optimistic UI update: hapus dulu dari tampilan
     setNotifications((prev) => prev.filter((n) => n.id !== notifId));
 
     try {
       await api.delete(`/api/notifications/${notifId}`);
     } catch (err) {
       console.error("Gagal menghapus notifikasi:", err);
-      // Rollback: kembalikan ke posisi semula kalau gagal
       setNotifications((prev) => {
         const next = [...prev];
         next.splice(targetIndex, 0, deletedNotif);
@@ -90,7 +89,7 @@ export const NotificationPage: React.FC = () => {
     }
   };
 
-  // 🟢 TAMBAHAN: Hapus semua notifikasi
+  // Hapus semua notifikasi
   const clearAllNotifications = async () => {
     setIsClearing(true);
     try {
@@ -112,8 +111,7 @@ export const NotificationPage: React.FC = () => {
     }
   }, [authLoading, user]);
 
-  // 🟢 TAMBAHAN: Listener real-time — notifikasi baru langsung nempel
-  // di atas list begitu event masuk dari Reverb, tanpa perlu refetch.
+  // Listener real-time — notifikasi baru langsung nempel
   useEffect(() => {
     if (!user) return;
 
@@ -138,30 +136,31 @@ export const NotificationPage: React.FC = () => {
   const getNotifIcon = (type: string) => {
     switch (type) {
       case "booking":
-        return <FiBookmark className="w-5 h-5 text-blue-600" />;
+        return <FiBookmark className="w-5 h-5" />;
       case "payment":
-        return <FiDollarSign className="w-5 h-5 text-green-600" />;
+        return <FiDollarSign className="w-5 h-5" />;
       case "driver_assignment":
-        return <FiMapPin className="w-5 h-5 text-orange-500" />;
+        return <FiMapPin className="w-5 h-5" />;
       case "booking_cancelled":
-        return <FiXCircle className="w-5 h-5 text-red-600" />;
+        return <FiXCircle className="w-5 h-5" />;
       default:
-        return <FiBell className="w-5 h-5 text-indigo-600" />;
+        return <FiBell className="w-5 h-5" />;
     }
   };
 
+  // Helper Warna Ikon (Mendukung Dark Mode)
   const getNotifColor = (type: string) => {
     switch (type) {
       case "booking":
-        return "bg-blue-50 text-blue-600";
+        return "bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400";
       case "payment":
-        return "bg-green-50 text-green-600";
+        return "bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400";
       case "driver_assignment":
-        return "bg-orange-50 text-orange-500";
+        return "bg-orange-50 text-orange-500 dark:bg-orange-900/30 dark:text-orange-400";
       case "booking_cancelled":
-        return "bg-red-50 text-red-600";
+        return "bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400";
       default:
-        return "bg-indigo-50 text-indigo-600";
+        return "bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400";
     }
   };
 
@@ -194,7 +193,7 @@ export const NotificationPage: React.FC = () => {
   };
 
   if (authLoading) {
-    return <div className="min-h-screen bg-white" />;
+    return <div className="min-h-screen bg-slate-50 dark:bg-slate-950" />;
   }
 
   if (!user) {
@@ -206,51 +205,82 @@ export const NotificationPage: React.FC = () => {
     <AppLayout user={user} logout={logout}>
       <div className="max-w-3xl mx-auto space-y-6 pb-12">
         
-        {/* Header Halaman */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-800">Notifikasi Aktivitas</h1>
-            <p className="text-sm text-gray-500 mt-1">Pantau informasi terbaru seputar pesanan, pembayaran, dan penugasan Anda.</p>
-          </div>
+        {/* ==================== HEADER ==================== */}
+        <div className="flex flex-col gap-6 mb-8">
+          {/* Tombol Kembali */}
+          <button
+            onClick={() => navigate(-1)}
+            className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-[#2563EB] dark:hover:text-blue-400 transition-colors group self-start"
+          >
+            <div className="p-2 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm group-hover:bg-blue-50 dark:group-hover:bg-blue-900/30 transition-all">
+              <FiArrowLeft size={16} />
+            </div>
+            Kembali
+          </button>
 
-          {/* 🟢 TAMBAHAN: Tombol Hapus Semua, hanya muncul kalau ada notifikasi */}
-          {!isLoading && !errorMessage && notifications.length > 0 && (
-            <button
-              onClick={() => setShowClearConfirm(true)}
-              className="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-2 text-red-600 hover:bg-red-50 rounded-xl text-xs font-semibold transition-all"
-              title="Bersihkan Semua"
-            >
-              <FiTrash2 className="w-4 h-4" />
-              <span className="hidden sm:inline">Hapus Semua</span>
-            </button>
-          )}
+          {/* Title & Clear All Button */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
+                Notifikasi Aktivitas
+              </h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                Pantau informasi terbaru seputar pesanan, pembayaran, dan penugasan Anda.
+              </p>
+            </div>
+
+            {/* Tombol Hapus Semua */}
+            {!isLoading && !errorMessage && notifications.length > 0 && (
+              <button
+                onClick={() => setShowClearConfirm(true)}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-red-600 dark:text-red-400 rounded-xl text-sm font-semibold hover:bg-red-50 dark:hover:bg-red-900/20 transition-all shadow-sm self-start sm:self-auto"
+                title="Bersihkan Semua"
+              >
+                <FiTrash2 className="w-4 h-4" />
+                <span>Hapus Semua</span>
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* Konten Utama */}
+        {/* ==================== KONTEN UTAMA ==================== */}
         {isLoading ? (
-          <div className="flex justify-center items-center py-24 bg-white rounded-2xl border border-gray-100 shadow-sm">
-            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"></div>
+          /* Skeleton Loading */
+          <div className="space-y-3">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 flex items-start gap-4 animate-pulse">
+                <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 shrink-0" />
+                <div className="flex-1 space-y-3 py-1">
+                  <div className="h-4 w-1/3 bg-slate-100 dark:bg-slate-800 rounded" />
+                  <div className="h-3 w-3/4 bg-slate-100 dark:bg-slate-800 rounded" />
+                  <div className="h-3 w-1/4 bg-slate-100 dark:bg-slate-800 rounded" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : errorMessage ? (
-          <div className="flex flex-col items-center justify-center py-20 bg-white rounded-2xl border border-gray-100 shadow-sm text-center px-4">
-            <div className="p-4 bg-red-50 text-red-600 rounded-full mb-3">
+          <div className="flex flex-col items-center justify-center py-20 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 text-center px-4">
+            <div className="p-4 bg-red-50 dark:bg-red-900/30 text-red-500 rounded-full mb-4">
               <FiAlertCircle className="w-8 h-8" />
             </div>
-            <p className="text-gray-700 font-medium mb-4">{errorMessage}</p>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Gagal Memuat Data</h3>
+            <p className="text-slate-500 dark:text-slate-400 mb-6">{errorMessage}</p>
             <button
               onClick={fetchNotifications}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition-all"
+              className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#2563EB] text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition-all shadow-sm"
             >
               <FiRefreshCw className="w-4 h-4" /> Coba Lagi
             </button>
           </div>
         ) : notifications.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-24 bg-white rounded-2xl border border-gray-100 shadow-sm text-center px-4">
-            <div className="p-4 bg-blue-50 text-blue-600 rounded-full mb-3">
-              <FiBellOff className="w-8 h-8" />
+          <div className="flex flex-col items-center justify-center py-24 bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-200 dark:border-slate-800 text-center px-4">
+            <div className="w-20 h-20 bg-slate-50 dark:bg-slate-800 rounded-full flex items-center justify-center text-slate-300 dark:text-slate-600 mb-4">
+              <FiBellOff className="w-10 h-10" />
             </div>
-            <p className="text-gray-600 font-semibold text-lg">Belum ada notifikasi kejadian.</p>
-            <p className="text-gray-400 text-sm mt-1">Aktivitas terbaru seputar pesanan Anda akan muncul di sini.</p>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">Belum Ada Notifikasi</h3>
+            <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+              Aktivitas terbaru seputar pesanan Anda akan muncul di sini.
+            </p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -263,44 +293,48 @@ export const NotificationPage: React.FC = () => {
               return (
                 <div 
                   key={notif.id || Math.random()} 
-                  className={`group p-4 rounded-2xl border transition-all flex items-start gap-3.5 ${
+                  className={`group relative p-5 rounded-3xl border transition-all flex items-start gap-4 ${
                     isUnread 
-                      ? "bg-blue-50/40 border-blue-100 shadow-sm" 
-                      : "bg-white border-gray-100 shadow-sm"
+                      ? "bg-blue-50/50 dark:bg-blue-900/10 border-blue-200 dark:border-blue-800/50 shadow-sm" 
+                      : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md"
                   } ${isDeleting ? "opacity-50" : ""}`}
                 >
-                  <div className={`p-3 rounded-full flex-shrink-0 ${getNotifColor(type)}`}>
+                  {/* Ikon Notifikasi */}
+                  <div className={`p-3 rounded-2xl flex-shrink-0 ${getNotifColor(type)}`}>
                     {getNotifIcon(type)}
                   </div>
 
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <h3 className={`text-sm font-bold truncate ${isUnread ? "text-gray-900" : "text-gray-800"}`}>
+                  {/* Konten Teks */}
+                  <div className="flex-1 min-w-0 pr-8">
+                    <div className="flex items-center gap-2 mb-1">
+                      <h3 className={`text-sm font-bold truncate ${isUnread ? "text-slate-900 dark:text-white" : "text-slate-800 dark:text-slate-200"}`}>
                         {notif.title || "Informasi"}
                       </h3>
                       {isUnread && (
-                        <span className="w-2 h-2 bg-orange-500 rounded-full flex-shrink-0"></span>
+                        <span className="px-2 py-0.5 bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 text-[10px] font-bold uppercase rounded-md tracking-wider">
+                          Baru
+                        </span>
                       )}
                     </div>
 
-                    <p className="text-xs text-gray-600 leading-relaxed mb-2">
+                    <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-3">
                       {notif.message || ""}
                     </p>
 
-                    <div className="flex items-center gap-1.5 text-[11px] text-gray-400">
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400 dark:text-slate-500">
                       <FiClock size={12} />
                       <span>{formatDate(createdAt)} {formatTime(createdAt) ? `• ${formatTime(createdAt)}` : ""}</span>
                     </div>
                   </div>
 
-                  {/* 🟢 TAMBAHAN: Tombol hapus satu notifikasi */}
+                  {/* Tombol Hapus Satu Notifikasi */}
                   <button
                     onClick={() => deleteSingleNotification(notif.id)}
                     disabled={isDeleting}
-                    className="flex-shrink-0 p-2 text-gray-300 hover:text-red-600 hover:bg-red-50 rounded-full transition-all opacity-0 group-hover:opacity-100 disabled:opacity-50"
+                    className="absolute top-4 right-4 p-2 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-all opacity-0 group-hover:opacity-100 disabled:opacity-50 cursor-pointer"
                     title="Hapus notifikasi ini"
                   >
-                    <FiTrash size={15} />
+                    <FiTrash size={16} />
                   </button>
                 </div>
               );
@@ -310,27 +344,32 @@ export const NotificationPage: React.FC = () => {
 
       </div>
 
-      {/* 🟢 TAMBAHAN: Modal konfirmasi Hapus Semua */}
+      {/* ==================== MODAL KONFIRMASI HAPUS SEMUA ==================== */}
       {showClearConfirm && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
-          <div className="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6">
-            <h3 className="text-lg font-bold text-gray-800 mb-2">Hapus Semua Notifikasi?</h3>
-            <p className="text-sm text-gray-500 mb-6">Tindakan ini tidak dapat dibatalkan.</p>
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={() => setShowClearConfirm(false)}
-                disabled={isClearing}
-                className="px-4 py-2 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-100 transition-all disabled:opacity-50"
-              >
-                Batal
-              </button>
+        <div className="fixed inset-0 bg-slate-900/60 dark:bg-black/80 z-[9999] flex items-center justify-center p-4 backdrop-blur-sm">
+          <div className="bg-white dark:bg-slate-900 w-full max-w-sm rounded-3xl p-6 sm:p-8 shadow-2xl relative border border-slate-200 dark:border-slate-800 text-center">
+            <div className="w-14 h-14 bg-red-50 dark:bg-red-900/30 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
+              <FiTrash2 size={24} />
+            </div>
+            <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Hapus Semua Notifikasi?</h3>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
+              Tindakan ini akan menghapus seluruh riwayat notifikasi Anda dan tidak dapat dibatalkan.
+            </p>
+            <div className="flex flex-col gap-2">
               <button
                 onClick={clearAllNotifications}
                 disabled={isClearing}
-                className="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 transition-all disabled:opacity-50 inline-flex items-center gap-2"
+                className="w-full py-3.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-bold shadow-md shadow-red-500/20 transition-colors disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
               >
-                {isClearing && <div className="animate-spin rounded-full h-3.5 w-3.5 border-b-2 border-white"></div>}
-                Hapus
+                {isClearing && <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>}
+                Ya, Hapus Semua
+              </button>
+              <button
+                onClick={() => setShowClearConfirm(false)}
+                disabled={isClearing}
+                className="w-full py-3.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                Batal
               </button>
             </div>
           </div>
