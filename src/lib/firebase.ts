@@ -3,8 +3,8 @@ import { initializeApp } from "firebase/app";
 import { getMessaging, getToken, deleteToken, onMessage, type MessagePayload } from "firebase/messaging";
 import api from "./axios";
 
-// 🟢 Config asli dari Firebase Console (Project settings → Web App "Rental Web")
-// Diambil dari environment variables
+// Config dari Firebase Console (Project settings → Web App "Rental Web"),
+// diambil dari environment variables.
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
@@ -27,6 +27,9 @@ const DEVICE_ID_STORAGE_KEY = "fcm_device_id";
  * setiap kali user buka app lagi dari browser yang sama -- ini yang
  * membedakan "device" ini dari device/browser lain di backend
  * (tabel user_fcm_tokens), independen dari akun mana yang login.
+ *
+ * Sengaja di localStorage (bukan sessionStorage) dan TIDAK dihapus
+ * saat logout: ini identitas perangkat, bukan bagian dari sesi.
  */
 const getOrCreateDeviceId = (): string => {
   let deviceId = localStorage.getItem(DEVICE_ID_STORAGE_KEY);
@@ -43,6 +46,9 @@ const getOrCreateDeviceId = (): string => {
  * Registrasi service worker + minta izin notifikasi + kirim token ke backend.
  * Dipanggil setelah user terkonfirmasi login (bukan di top-level app load),
  * supaya browser tidak menampilkan prompt izin ke user yang belum kenal app.
+ *
+ * Request ke backend memakai instance `api`, jadi Authorization: Bearer
+ * dan refresh token ditangani otomatis oleh interceptor axios.
  */
 export const requestForToken = async () => {
   try {
@@ -77,7 +83,7 @@ export const requestForToken = async () => {
       platform: "web",
     });
 
-    console.log("FCM Token web berhasil dikirim ke backend:", currentToken);
+    console.log("FCM Token web berhasil dikirim ke backend.");
   } catch (err) {
     console.error("Gagal mengambil token FCM web:", err);
   }
@@ -89,9 +95,9 @@ export const requestForToken = async () => {
  * lagi nanti, getToken() bikin token baru yang bersih -- bukan cuma
  * kirim ulang token lama yang sebenarnya sudah dihapus dari server.
  *
- * PENTING: panggil ini SEBELUM token auth (Sanctum) dihapus dari
- * storage, karena endpoint DELETE /api/fcm-token butuh header
- * Authorization yang masih valid.
+ * PENTING: panggil ini SEBELUM tokenStorage.clear(), karena endpoint
+ * DELETE /api/fcm-token butuh access token yang masih valid. Kalau
+ * access token sudah kedaluwarsa, interceptor axios me-refresh dulu.
  */
 export const removeFcmToken = async () => {
   try {
