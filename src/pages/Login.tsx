@@ -3,7 +3,7 @@ import Swal from "sweetalert2";
 import { useAuth } from "../hooks/useAuth";
 
 const Login: React.FC = () => {
-  const { user, loading, error, loginWithGoogle, fetchUser } = useAuth();
+  const { user, loading, loginWithGoogle } = useAuth();
 
   useEffect(() => {
     if (user) {
@@ -11,21 +11,12 @@ const Login: React.FC = () => {
     }
   }, [user]);
 
+  // Tampilkan error dari redirect backend (?error=...).
+  // Token sukses sudah ditangkap di main.tsx dan user di-fetch oleh AuthContext,
+  // jadi tidak ada lagi penanganan #success di sini.
   useEffect(() => {
-    const hash = window.location.hash;
     const params = new URLSearchParams(window.location.search);
-    
-    if (hash === '#success') {
-      Swal.fire({
-        icon: 'success',
-        title: 'Login Berhasil!',
-        text: 'Mengalihkan ke dashboard...',
-        timer: 1500,
-        showConfirmButton: false,
-      });
-      fetchUser();
-    }
-    
+
     if (params.get("error")) {
       const errorMsg = decodeURIComponent(params.get("error") || "Terjadi kesalahan");
       Swal.fire({
@@ -36,7 +27,7 @@ const Login: React.FC = () => {
       });
       window.history.replaceState({}, '', '/login');
     }
-  }, [fetchUser]);
+  }, []);
 
   const handleGoogleLogin = () => {
     Swal.fire({

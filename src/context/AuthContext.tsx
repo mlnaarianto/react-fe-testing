@@ -127,14 +127,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setSessionExpiredHandler(null);
   }, []);
 
-  // Cek autentikasi sekali saja untuk seluruh aplikasi.
+    // Cek autentikasi sekali saja untuk seluruh aplikasi.
   // Token dari redirect Google sudah ditangkap di main.tsx.
   useEffect(() => {
     const initAuth = async () => {
-      const hash = window.location.hash;
       const params = new URLSearchParams(window.location.search);
-      const loginSuccess =
-        hash === "#success" || params.get("login") === "success";
       const loginError = params.get("error");
 
       if (loginError) {
@@ -142,11 +139,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         window.history.replaceState({}, "", "/login");
         setLoading(false);
         return;
-      }
-
-      // Blok #success dihapus di Commit 9.
-      if (loginSuccess) {
-        window.history.replaceState({}, "", "/dashboard");
       }
 
       await fetchUser();
