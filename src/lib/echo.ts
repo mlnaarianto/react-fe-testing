@@ -19,18 +19,14 @@ const echo = new Echo({
   forceTLS: (import.meta.env.VITE_REVERB_SCHEME ?? "http") === "https",
   enabledTransports: ["ws", "wss"],
 
-  // Pakai axios instance yang SAMA dengan yang sudah dipakai di seluruh
-  // app (lib/axios.ts) — otomatis ikut kirim Bearer token dari
-  // localStorage DAN cookie session Sanctum, konsisten dengan request
-  // API lain.
+  // Pakai instance axios yang sama dengan seluruh app (lib/axios.ts).
+  // Header Authorization: Bearer dibaca dari tokenStorage di setiap
+  // request oleh request interceptor (termasuk refresh proaktif dan
+  // retry saat 401), jadi token yang dipakai untuk /broadcasting/auth
+  // selalu yang terbaru, termasuk saat Pusher reconnect otomatis.
   //
-  // Catatan: parameter di-type "any" dengan sengaja. Definisi tipe
-  // resmi pusher-js/laravel-echo untuk "authorizer" berbeda-beda antar
-  // versi (ada yang expect error: Error | null, ada yang expect
-  // error: boolean) — dan sering tidak sinkron satu sama lain. Karena
-  // fungsi ini murni internal (tidak dipanggil manual di kode lain),
-  // melonggarkan tipe di sini jauh lebih aman daripada memaksakan tipe
-  // yang bisa berubah tiap update package.
+  // Parameter di-type "any" dengan sengaja: tipe "authorizer" di
+  // pusher-js/laravel-echo berbeda-beda antar versi.
   authorizer: (channel: any) => {
     return {
       authorize: (socketId: any, callback: any) => {
@@ -45,5 +41,17 @@ const echo = new Echo({
     };
   },
 } as any);
+
+/**
+ * Putuskan koneksi WebSocket (logout / sesi berakhir).
+ * Padanan NotificationSocketService().disconnect() di Flutter.
+ */
+export function disconnectEcho(): void {
+  try {
+    echo.disconnect();
+  } catch (e) {
+    console.error("Echo disconnect gagal:", e);
+  }
+}
 
 export default echo;
