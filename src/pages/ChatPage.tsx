@@ -124,7 +124,7 @@ export const ChatPage: React.FC = () => {
     if (!realChatId) return;
 
     const channelName = `chat.${realChatId}`;
-    console.log(`Mengaktifkan Echo listener ke channel: private-${channelName}`);
+    
 
     const channel = echo.private(channelName);
 
