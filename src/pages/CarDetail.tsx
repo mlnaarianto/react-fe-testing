@@ -76,6 +76,13 @@ const toWhatsAppFormat = (phone: string, defaultCountryCode = "62") => {
   return digits;
 };
 
+const formatPrice = (price: number) =>
+  new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(price);
+
 const CarDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -123,7 +130,7 @@ const CarDetail: React.FC = () => {
           if (typeof time === "number") {
             setCurrentTime(time);
           }
-        } catch (e) {}
+        } catch (e) { }
       }, 1000);
     }
 
@@ -166,7 +173,7 @@ const CarDetail: React.FC = () => {
 
   if (errorMessage || !car) {
     return (
-      <AppLayout user={user} logout={() => {}}>
+      <AppLayout user={user} logout={() => { }}>
         <div className="text-center py-24 bg-white rounded-2xl shadow-sm border border-gray-100 p-8 max-w-lg mx-auto mt-10">
           <p className="text-red-500 font-semibold mb-4">{errorMessage || 'Mobil tidak ditemukan.'}</p>
           <button
@@ -245,7 +252,7 @@ const CarDetail: React.FC = () => {
       if (playerInstance && typeof playerInstance.getCurrentTime === "function") {
         try {
           seconds = playerInstance.getCurrentTime();
-        } catch (e) {}
+        } catch (e) { }
       }
 
       const secondsInt = Math.floor(seconds);
@@ -258,7 +265,7 @@ const CarDetail: React.FC = () => {
   };
 
   return (
-    <AppLayout user={user} logout={() => {}}>
+    <AppLayout user={user} logout={() => { }}>
       <div className="max-w-4xl mx-auto pb-12">
         {/* Tombol Kembali & Header Gambar */}
         <div className="mb-6">
@@ -553,11 +560,10 @@ const CarDetail: React.FC = () => {
                 <button
                   disabled={!isAvailable}
                   onClick={() => navigate(`/cars/${car.id}/book`, { state: { carData: car } })}
-                  className={`w-full py-3 rounded-xl font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2 ${
-                    isAvailable
+                  className={`w-full py-3 rounded-xl font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2 ${isAvailable
                       ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-blue-500/20 cursor-pointer'
                       : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                  }`}
+                    }`}
                 >
                   <FiTruck size={18} />
                   {isAvailable ? 'Sewa Mobil Ini' : 'Mobil Sedang Tidak Tersedia'}
