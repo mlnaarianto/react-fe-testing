@@ -11,6 +11,7 @@ import {
   FiMessageSquare 
 } from "react-icons/fi";
 import { useAuth } from "../hooks/useAuth";
+import api from "../lib/axios";
 
 interface SidebarProps {
   isOpen: boolean;
@@ -27,75 +28,68 @@ const normalizeRole = (value: string) =>
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
   const location = useLocation();
-  const { user, token } = useAuth();
+  // Token tidak lagi diekspos oleh useAuth: Authorization: Bearer dipasang
+  // otomatis oleh interceptor di lib/axios.ts (termasuk refresh token).
+  const { user } = useAuth();
   
   const isActive = (path: string) => location.pathname === path;
 
-  // Deteksi role dari berbagai kemungkinan format struktur data API Laravel
-  const userRoleStr = typeof user?.role === 'string' ? normalizeRole(user.role) : '';
-  const userRolesArr = Array.isArray(user?.roles) 
-    ? user.roles.map((r: any) => normalizeRole((typeof r === 'string' ? r : r.name) || ''))
+  // Backend (AuthService::formatUserData) hanya mengirim `roles` berupa
+  // array nama role Spatie, mis. ["Penyewa"] atau ["Super Admin"].
+  // Tidak ada field `role` tunggal.
+  const userRolesArr = Array.isArray(user?.roles)
+    ? user.roles.map((r: string) => normalizeRole(r))
     : [];
 
-  const isDriver = userRoleStr === 'driver' || userRolesArr.includes('driver');
-  const isPerental = userRoleStr === 'perental' || userRolesArr.includes('perental');
-  // 🟢 FIX: sebelumnya dibandingkan dengan 'super_admin' (underscore),
-  // padahal Role::SuperAdmin->value di backend adalah 'Super Admin' (spasi).
-  // Setelah di-lowercase saja hasilnya 'super admin', BUKAN 'super_admin',
-  // jadi perbandingan lama ini praktis selalu false. Sekarang dibandingkan
-  // dalam bentuk yang sudah dinormalisasi ('superadmin') lewat normalizeRole().
-  const isSuperAdmin = userRoleStr === 'superadmin' || userRolesArr.includes('superadmin');
+  const isDriver = userRolesArr.includes('driver');
+  const isPerental = userRolesArr.includes('perental');
+  // Role::SuperAdmin->value di backend adalah 'Super Admin' (spasi), jadi
+  // dibandingkan dalam bentuk yang sudah dinormalisasi ('superadmin').
+  const isSuperAdmin = userRolesArr.includes('superadmin');
 
   // ID Unik untuk Chat Admin (CS)
   const userEmail = user?.email || "";
   const uniqueChatId = `room_user_${userEmail.replace(/[^a-zA-Z0-9]/g, '_')}`;
 
-  // 🟢 FIX: sebelumnya receiver_id CS hardcode ke '1'. Sekarang diambil
-  // dari GET /api/support-agent, yang di backend query user berdasarkan
-  // Permission::ReceiveSupportChat -- bukan ID tetap. Kalau admin CS
-  // diganti/dipindah lewat Filament, Sidebar ini otomatis ikut tanpa
-  // perlu redeploy frontend.
+  // receiver_id CS diambil dari GET /api/support-agent, yang di backend
+  // query user berdasarkan Permission::ReceiveSupportChat -- bukan ID tetap.
+  // Kalau admin CS diganti/dipindah lewat Filament, Sidebar ini otomatis
+  // ikut tanpa perlu redeploy frontend.
   //
   // State null = belum selesai fetch / fetch gagal. Selama masih null,
   // fallback ke '1' dipakai di adminChatHref supaya menu tetap bisa
-  // diklik (tidak nge-block user) walau backend endpoint ini belum siap
-  // atau permission belum di-assign ke siapa pun.
+  // diklik (tidak nge-block user) walau endpoint ini belum siap atau
+  // permission belum di-assign ke siapa pun.
   const [supportAgentId, setSupportAgentId] = useState<string | null>(null);
 
   useEffect(() => {
+    // Belum login / user belum ter-fetch: jangan panggil API.
+    if (!user?.id) return;
+
     let cancelled = false;
 
     const fetchSupportAgent = async () => {
       try {
-        const res = await fetch('/api/support-agent', {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: 'application/json',
-          },
-        });
-
-        if (!res.ok) return; // 404 dll -> biarkan fallback yang dipakai
-
-        const json = await res.json();
-        const id = json?.data?.id;
+        // Pakai instance api: Bearer, refresh proaktif, retry saat 401,
+        // dan base URL (VITE_API_URL) semuanya ditangani lib/axios.ts.
+        const res = await api.get("/api/support-agent");
+        const id = res.data?.data?.id;
 
         if (!cancelled && id) {
           setSupportAgentId(String(id));
         }
       } catch {
-        // Diamkan -- fallback ID lama tetap dipakai, menu tidak ikut rusak
+        // Diamkan -- fallback '1' tetap dipakai, menu tidak ikut rusak
         // hanya karena endpoint ini gagal diakses (mis. offline sesaat).
       }
     };
 
-    if (token) {
-      fetchSupportAgent();
-    }
+    fetchSupportAgent();
 
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [user?.id]);
 
   const adminChatHref = `/chat?room=${uniqueChatId}&receiver_id=${supportAgentId ?? '1'}&name=${encodeURIComponent("Admin Rental (CS)")}`;
 
