@@ -1,0 +1,73 @@
+Todo Refresh Token Web (React)
+
+Legenda: dicoret = sudah dikerjakan, [ ] = belum.
+
+Persiapan
+Buat branch feature/web-refresh-token dari branch utama (di screenshot VS Code terlihat branch refresh-token)
+ Pastikan backend jalan dan login mobile tetap normal sebagai pembanding
+Commit 1: Backend, buang mode stateful
+Hapus localhost:3000 dari SANCTUM_STATEFUL_DOMAINS di .env
+ Hapus localhost:3000 dari default di config/sanctum.php dan .env.example (commit kecil di backend, supaya ada jejak di git)
+ Opsional: naikkan max_age CORS (misal 600)
+ Cek: POST /api/auth/refresh dengan Origin: http://localhost:3000 tidak kena 419
+Commit 2: Pindahkan URL hardcode ke env
+Tambah VITE_API_URL di .env.local
+lib/axios.ts: export const API_URL = import.meta.env.VITE_API_URL
+hooks/useAuth.ts: import API_URL, pakai di loginWithGoogle
+Buat lib/url.ts (getStorageUrl)
+Dashboard.tsx: pakai getStorageUrl, hapus fungsi lokal
+ CarPage.tsx: pakai getStorageUrl, hapus getImageUrl lokal
+ CarAddPage.tsx: pakai getStorageUrl, hapus getImageUrl lokal
+ CarDetail.tsx: pakai getStorageUrl (3 tempat), hapus getCarImageUrl lokal
+ Tambah VITE_API_URL ke .env.example (tanpa kunci asli) dan tipe di vite-env.d.ts
+ Cek: cari localhost:8000 di src/ = 0 hasil, gambar tampil di semua halaman, login Google tetap redirect, npx tsc --noEmit bersih
+ Commit: refactor(web): move backend URL to VITE_API_URL env
+Commit 3: Modul tokenStorage + tangkap token dari hash
+ Buat lib/tokenStorage.ts (save, readAccess, readRefresh, readExpiresAt, hasSession, clear)
+ Buat captureTokensFromHash() dan panggil di entry point sebelum render
+ Bersihkan hash dari URL dengan history.replaceState
+ Cek: setelah login Google, token tersimpan dan hash hilang dari address bar
+Commit 4: Axios jadi Bearer-only
+ Hapus getCsrfCookie, withCredentials, withXSRFToken
+ Hapus logika ?token= dan auth_token lama
+ Request interceptor memasang Bearer dari tokenStorage
+ Hapus pemanggilan getCsrfCookie() di useAuth (fetchUser, logout, initAuth)
+ Interceptor 401 sementara tetap sederhana
+ Cek: /api/user sukses dengan access token
+Commit 5: AuthContext sebagai satu sumber state
+ Buat context/AuthContext.tsx (Provider + useAuth)
+ hooks/useAuth.ts jadi re-export
+ Bungkus <App /> dengan <AuthProvider>
+ fetchUser cek hasSession dulu; logout membersihkan sesi lokal walau request gagal
+ Cek: login, reload halaman, dan logout berjalan
+Commit 6: Refresh reaktif + single-flight
+ Instance axios terpisah (bare) untuk panggilan refresh
+ Flag _retried, retry sekali setelah refresh sukses
+ Single-flight (refreshing Promise)
+ Bedakan hasil: sukses, sesi mati (401), gagal sementara
+ Cek: 5 request paralel setelah access kedaluwarsa hanya memicu satu refresh
+Commit 7: Refresh proaktif (margin 30 detik)
+ Tambahkan di request interceptor
+ Cek: tidak ada lagi 401 di Network saat token hampir habis
+Commit 8: onSessionExpired
+ setSessionExpiredHandler dipasang dari AuthContext, guard anti-ganda
+ Hanya dipicu saat refresh membalas 401
+ Cek: hapus baris refresh di DB, request berikutnya ke login; matikan backend sebentar, user tidak ter-logout
+Commit 9: Rapikan halaman Login
+ Hapus blok #success dan fetchUser yang tidak terpakai, sisakan ?error=
+ Cek: error backend tampil, user yang sudah login diarahkan ke dashboard
+Commit 10: Echo/Reverb
+ Auth header /broadcasting/auth ambil token dinamis dari tokenStorage
+ echo.disconnect() saat sesi berakhir/logout
+ Butuh file setup Echo
+Commit 11: Firebase (FCM web)
+ requestForToken dan removeFcmToken memakai instance api yang sama
+ Butuh file lib/firebase
+Commit 12: Uji akhir + bersih-bersih
+ Jalankan skenario tes dengan SANCTUM_ACCESS_TTL=1
+ Buang console.log debug di axios
+ Kembalikan SANCTUM_ACCESS_TTL ke 15
+Backend terpisah (sebelum production)
+ URL http://localhost:3000 di AuthController dan AuthService pindah ke config('app.frontend_url')
+Fase 2 (nanti)
+ Refresh token ke cookie httpOnly (backend + tokenStorage), access token di memory
