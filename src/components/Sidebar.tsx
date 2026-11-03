@@ -98,11 +98,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
       )}
 
       <aside
-        className={`fixed md:sticky top-0 left-0 z-40 h-screen w-64 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 flex flex-col justify-between transition-transform duration-300 ease-in-out ${
-          isOpen
+        className={`fixed md:sticky top-0 left-0 z-40 h-screen w-64 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 flex flex-col justify-between transition-transform duration-300 ease-in-out ${isOpen
             ? "translate-x-0"
             : "-translate-x-full md:translate-x-0 md:w-0 md:overflow-hidden md:border-none"
-        }`}
+          }`}
       >
         <div className="flex flex-col h-full">
           {/* Logo */}
@@ -171,14 +170,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
             <Link
               to={adminChatHref}
               onClick={onClose}
-              className={`${navItem} ${navInactive}`}
+              className={`${navItem} ${location.pathname.startsWith("/chat") ? navActive : navInactive
+                }`}
             >
-              <span className={`${iconWrap} ${iconWrapInactive}`}>
+              <span className={`${iconWrap} ${location.pathname.startsWith("/chat") ? iconWrapActive : iconWrapInactive
+                }`}>
                 <FiMessageSquare className="w-4 h-4" />
               </span>
               Chat Admin (CS)
             </Link>
-
+            
             {/* Driver */}
             {isDriver && (
               <>

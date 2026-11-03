@@ -1,20 +1,120 @@
 import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
-import { 
-  FiArrowLeft, 
-  FiSend, 
-  FiLock, 
-  FiTrash2, 
-  FiAlertTriangle, 
+import {
+  FiArrowLeft,
+  FiSend,
+  FiLock,
+  FiTrash2,
+  FiAlertTriangle,
   FiSun,
   FiMoon,
   FiBell,
-  FiMenu
+  FiMenu,
+  FiX,
 } from "react-icons/fi";
 import api from "../lib/axios";
 import echo from "../lib/echo";
 import { useAuth } from "../hooks/useAuth";
 import { AppLayout } from "../layouts/AppLayout";
+
+// 🟢 BARU: foto Google (=s96-c) dinaikkan resolusinya supaya tidak buram
+// saat dibuka fullscreen. URL non-Google dikembalikan apa adanya.
+const hiResAvatarUrl = (url: string, size = 720) => {
+  const sizePattern = /=s\d+-c(-[a-z0-9]+)?$/;
+  return sizePattern.test(url) ? url.replace(sizePattern, `=s${size}-c`) : url;
+};
+
+// 🟢 BARU: viewer fullscreen (setara _ZoomableImageViewer di Flutter)
+const AvatarViewer: React.FC<{
+  url: string;
+  title: string;
+  onClose: () => void;
+}> = ({ url, title, onClose }) => {
+  const [src, setSrc] = useState<string>(() => hiResAvatarUrl(url, 720));
+  const [error, setError] = useState(false);
+  const [scale, setScale] = useState(1);
+  const [pos, setPos] = useState({ x: 0, y: 0 });
+  const drag = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [onClose]);
+
+  const changeScale = (next: number) => {
+    const clamped = Math.min(5, Math.max(1, next));
+    setScale(clamped);
+    if (clamped === 1) setPos({ x: 0, y: 0 });
+  };
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100] bg-black flex flex-col"
+      onClick={onClose}
+    >
+      <div className="flex items-center justify-between px-4 py-3 text-white shrink-0">
+        <span className="text-base font-semibold truncate">{title}</span>
+        <button
+          onClick={onClose}
+          aria-label="Tutup"
+          className="p-2 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
+        >
+          <FiX size={22} />
+        </button>
+      </div>
+
+      <div className="flex-1 flex items-center justify-center overflow-hidden">
+        {error ? (
+          <p className="text-white/70 text-sm">Gagal memuat gambar</p>
+        ) : (
+          <img
+            src={src}
+            alt={title}
+            draggable={false}
+            onClick={(e) => e.stopPropagation()}
+            onError={() => {
+              if (src !== url) setSrc(url);
+              else setError(true);
+            }}
+            onDoubleClick={() => changeScale(scale > 1 ? 1 : 2.8)}
+            onWheel={(e) => changeScale(scale + (e.deltaY < 0 ? 0.4 : -0.4))}
+            onPointerDown={(e) => {
+              if (scale <= 1) return;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              drag.current = { x: e.clientX - pos.x, y: e.clientY - pos.y };
+            }}
+            onPointerMove={(e) => {
+              if (!drag.current) return;
+              setPos({
+                x: e.clientX - drag.current.x,
+                y: e.clientY - drag.current.y,
+              });
+            }}
+            onPointerUp={() => {
+              drag.current = null;
+            }}
+            style={{
+              transform: `translate(${pos.x}px, ${pos.y}px) scale(${scale})`,
+              cursor: scale > 1 ? "grab" : "zoom-in",
+              touchAction: "none",
+            }}
+            className="max-w-full max-h-full object-contain select-none transition-transform duration-150"
+          />
+        )}
+      </div>
+    </div>,
+    document.body
+  );
+};
 
 export const ChatPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -23,13 +123,27 @@ export const ChatPage: React.FC = () => {
 
   const chatId = searchParams.get("room") || "";
   const receiverName = searchParams.get("name") || "Perental";
-  const receiverAvatarUrl = searchParams.get("avatar") || "";
 
   const receiverIdParamRaw = searchParams.get("receiver_id");
   const receiverIdParam =
     receiverIdParamRaw && receiverIdParamRaw.trim() !== ""
       ? receiverIdParamRaw
       : null;
+
+  const avatarFromUrl = searchParams.get("avatar") || "";
+  const [fetchedAvatar, setFetchedAvatar] = useState<string>("");
+
+  const receiverAvatarUrl = avatarFromUrl || fetchedAvatar;
+
+  const [loadedAvatarUrl, setLoadedAvatarUrl] = useState<string>("");
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string>("");
+  const [avatarViewerOpen, setAvatarViewerOpen] = useState(false);
+
+  const avatarFailed = failedAvatarUrl === receiverAvatarUrl;
+  const avatarReady =
+    !!receiverAvatarUrl &&
+    !avatarFailed &&
+    loadedAvatarUrl === receiverAvatarUrl;
 
   const [messages, setMessages] = useState<any[]>([]);
   const [inputText, setInputText] = useState<string>("");
@@ -62,6 +176,31 @@ export const ChatPage: React.FC = () => {
       localStorage.setItem("theme", "light");
     }
   }, [dark]);
+
+  useEffect(() => {
+    if (avatarFromUrl || !user?.id || !receiverIdParam) return;
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const res = await api.get("/api/support-agent");
+        const agent = res.data?.data;
+        if (
+          !cancelled &&
+          agent?.avatar_url &&
+          String(agent.id) === receiverIdParam
+        ) {
+          setFetchedAvatar(agent.avatar_url);
+        }
+      } catch {
+        /* tetap pakai inisial */
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [avatarFromUrl, user?.id, receiverIdParam]);
 
   const [hasNewNotifications, setHasNewNotifications] = useState(false);
 
@@ -252,7 +391,7 @@ export const ChatPage: React.FC = () => {
     if (isNaN(date.getTime())) return "";
     const now = new Date();
     const isToday = date.toDateString() === now.toDateString();
-    
+
     const yesterday = new Date();
     yesterday.setDate(now.getDate() - 1);
     const isYesterday = date.toDateString() === yesterday.toDateString();
@@ -300,11 +439,11 @@ export const ChatPage: React.FC = () => {
     <AppLayout user={user} logout={logout}>
       {(toggleSidebar) => (
         <div className="flex flex-col h-full w-full bg-slate-50 dark:bg-slate-950">
-          
+
           {/* ==================== NAVBAR KHUSUS CHAT ==================== */}
           <div className="flex items-center justify-between px-4 sm:px-6 py-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0">
             <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-              
+
               {/* Tombol Toggle Sidebar */}
               <button
                 onClick={toggleSidebar}
@@ -324,14 +463,33 @@ export const ChatPage: React.FC = () => {
                 <FiArrowLeft size={20} />
               </button>
 
-              {/* Info Profil */}
-              <div className="relative w-10 h-10 rounded-full bg-[#2563EB]/10 text-[#2563EB] dark:text-blue-400 flex items-center justify-center overflow-hidden font-bold text-sm shrink-0 ml-1">
-                {receiverAvatarUrl ? (
-                  <img src={receiverAvatarUrl} alt={receiverName} className="w-full h-full object-cover" />
-                ) : (
-                  getInitials(receiverName)
-                )}
-                <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900" />
+              {/* Avatar */}
+              <div className="relative shrink-0 ml-1">
+                <button
+                  type="button"
+                  disabled={!avatarReady}
+                  onClick={() => setAvatarViewerOpen(true)}
+                  aria-label={avatarReady ? `Lihat foto ${receiverName}` : undefined}
+                  title={avatarReady ? "Lihat foto" : undefined}
+                  className={`relative w-10 h-10 rounded-full bg-[#2563EB]/10 text-[#2563EB] dark:text-blue-400 flex items-center justify-center overflow-hidden font-bold text-sm ${
+                    avatarReady ? "cursor-zoom-in" : "cursor-default"
+                  }`}
+                >
+                  {!avatarReady && getInitials(receiverName)}
+
+                  {receiverAvatarUrl && !avatarFailed && (
+                    <img
+                      src={receiverAvatarUrl}
+                      alt={receiverName}
+                      onLoad={() => setLoadedAvatarUrl(receiverAvatarUrl)}
+                      onError={() => setFailedAvatarUrl(receiverAvatarUrl)}
+                      className={`absolute inset-0 w-full h-full object-cover transition-opacity ${
+                        avatarReady ? "opacity-100" : "opacity-0"
+                      }`}
+                    />
+                  )}
+                </button>
+                <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900 pointer-events-none" />
               </div>
 
               <div className="min-w-0 ml-1">
@@ -412,7 +570,7 @@ export const ChatPage: React.FC = () => {
                     )}
 
                     <div className={`flex items-end gap-2 group ${isMe ? "justify-end" : "justify-start"}`}>
-                      
+
                       {isMe && (
                         <button
                           onClick={() => setSelectedMessageToDelete(msg)}
@@ -447,7 +605,6 @@ export const ChatPage: React.FC = () => {
               onSubmit={handleSendMessage}
               className="flex items-center gap-3 max-w-4xl mx-auto"
             >
-              {/* Input Text (Emoji dihilangkan, padding disesuaikan) */}
               <div className="relative flex-1 flex items-center bg-slate-100 dark:bg-slate-800 border-none rounded-full px-5 py-3">
                 <input
                   type="text"
@@ -458,7 +615,6 @@ export const ChatPage: React.FC = () => {
                 />
               </div>
 
-              {/* Tombol Kirim */}
               <button
                 type="submit"
                 disabled={!inputText.trim()}
@@ -470,6 +626,45 @@ export const ChatPage: React.FC = () => {
             </form>
           </div>
 
+          {/* 🟢 MODAL KONFIRMASI HAPUS (Dikembalikan) */}
+          {selectedMessageToDelete && (
+            <div className="fixed inset-0 bg-slate-900/60 dark:bg-black/80 z-[9999] flex items-center justify-center p-4 backdrop-blur-sm">
+              <div className="bg-white dark:bg-slate-900 w-full max-w-sm rounded-3xl p-6 sm:p-8 shadow-2xl relative border border-slate-200 dark:border-slate-800 text-center">
+                <div className="w-14 h-14 bg-red-50 dark:bg-red-900/30 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <FiTrash2 size={24} />
+                </div>
+                <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Hapus Pesan</h3>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
+                  Apakah Anda yakin ingin menghapus pesan ini?
+                </p>
+                <div className="flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteMessage(selectedMessageToDelete)}
+                    className="w-full py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-bold shadow-md shadow-red-500/20 transition-colors"
+                  >
+                    Ya, Hapus Pesan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMessageToDelete(null)}
+                    className="w-full py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-semibold transition-colors"
+                  >
+                    Batal
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 🟢 BARU: viewer fullscreen avatar */}
+          {avatarViewerOpen && avatarReady && (
+            <AvatarViewer
+              url={receiverAvatarUrl}
+              title={receiverName}
+              onClose={() => setAvatarViewerOpen(false)}
+            />
+          )}
         </div>
       )}
     </AppLayout>

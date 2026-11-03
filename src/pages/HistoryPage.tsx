@@ -118,7 +118,6 @@ export const HistoryPage: React.FC = () => {
     }
 
     const ownerName = (ownerMap && ownerMap.name) || "Perental";
-    // 🟢 PERBAIKAN TS: Menggunakan ownerMap.avatar bukan ownerAvatar
     const ownerAvatar = (ownerMap && ownerMap.avatar) ? String(ownerMap.avatar) : "";
     const currentUserId = String(user.id);
 
@@ -189,21 +188,13 @@ export const HistoryPage: React.FC = () => {
       <div className="max-w-5xl mx-auto space-y-6 pb-12">
         
         {/* ==================== HEADER ==================== */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
-              Riwayat Pemesanan
-            </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Kelola dan pantau status pemesanan kendaraan rental Anda.
-            </p>
-          </div>
-          <button
-            onClick={fetchBookings}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shadow-sm self-start sm:self-auto"
-          >
-            <FiRefreshCw size={16} /> Segarkan Data
-          </button>
+        <div className="mb-8">
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
+            Riwayat Pemesanan
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Kelola dan pantau status pemesanan kendaraan rental Anda.
+          </p>
         </div>
 
         {/* ==================== KONTEN UTAMA ==================== */}
